@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddReactionRequest, AddReactionResponse, AdvancePointerRequest, AdvancePointerResponse, DeleteMessageRequest, DeleteMessageResponse, EditMessageRequest, EditMessageResponse, GetCashMessageReturnStatusRequest, GetCashMessageReturnStatusResponse, GetDeltaRequest, GetDeltaResponse, GetMessageRequest, GetMessageResponse, GetMessagesRequest, GetMessagesResponse, GetReactionSummariesRequest, GetReactionSummariesResponse, GetReactionSummaryRequest, GetReactionSummaryResponse, GetReactorsRequest, GetReactorsResponse, NotifyIsTypingRequest, NotifyIsTypingResponse, RemoveReactionRequest, RemoveReactionResponse, SendMessageRequest, SendMessageResponse } from "./messaging_service_pb";
+import { AddReactionRequest, AddReactionResponse, AdvancePointerRequest, AdvancePointerResponse, BatchAdvancePointerRequest, BatchAdvancePointerResponse, DeleteMessageRequest, DeleteMessageResponse, EditMessageRequest, EditMessageResponse, GetCashMessageReturnStatusRequest, GetCashMessageReturnStatusResponse, GetDeltaRequest, GetDeltaResponse, GetMessageRequest, GetMessageResponse, GetMessagesRequest, GetMessagesResponse, GetReactionSummariesRequest, GetReactionSummariesResponse, GetReactionSummaryRequest, GetReactionSummaryResponse, GetReactorsRequest, GetReactorsResponse, NotifyIsTypingRequest, NotifyIsTypingResponse, RemoveReactionRequest, RemoveReactionResponse, SendMessageRequest, SendMessageResponse } from "./messaging_service_pb";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -195,6 +195,28 @@ export const Messaging = {
       name: "AdvancePointer",
       I: AdvancePointerRequest,
       O: AdvancePointerResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * BatchAdvancePointer advances many of the caller's pointers, across any
+     * number of chats, in one call: for example the DELIVERED pointers of every
+     * chat a sync brought new messages to, or the READ pointers of a "mark all
+     * as read". Each advance is an AdvancePointer, with its checks, its result
+     * and its pointer update, answered on its own: one advance being DENIED or
+     * MESSAGE_NOT_FOUND leaves the others as they would be in a call of their
+     * own.
+     *
+     * The advances are independent and not atomic. A call that fails with an
+     * error may have made some of them; pointers only move forward, so the
+     * call is safe to retry as is, and an advance it already made is an OK
+     * that changes nothing.
+     *
+     * @generated from rpc flipcash.messaging.v1.Messaging.BatchAdvancePointer
+     */
+    batchAdvancePointer: {
+      name: "BatchAdvancePointer",
+      I: BatchAdvancePointerRequest,
+      O: BatchAdvancePointerResponse,
       kind: MethodKind.Unary,
     },
     /**

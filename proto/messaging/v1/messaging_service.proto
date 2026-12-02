@@ -100,6 +100,20 @@ service Messaging {
     // AdvancePointer advances a pointer in message history for a chat member.
     rpc AdvancePointer(AdvancePointerRequest) returns (AdvancePointerResponse);
 
+    // BatchAdvancePointer advances many of the caller's pointers, across any
+    // number of chats, in one call: for example the DELIVERED pointers of every
+    // chat a sync brought new messages to, or the READ pointers of a "mark all
+    // as read". Each advance is an AdvancePointer, with its checks, its result
+    // and its pointer update, answered on its own: one advance being DENIED or
+    // MESSAGE_NOT_FOUND leaves the others as they would be in a call of their
+    // own.
+    //
+    // The advances are independent and not atomic. A call that fails with an
+    // error may have made some of them; pointers only move forward, so the
+    // call is safe to retry as is, and an advance it already made is an OK
+    // that changes nothing.
+    rpc BatchAdvancePointer(BatchAdvancePointerRequest) returns (BatchAdvancePointerResponse);
+
     // NotifyIsTypingRequest notifies a chat that the sending member is typing.
     //
     // These requests are transient, and may be dropped at any point.
@@ -569,6 +583,40 @@ message AdvancePointerResponse {
         DENIED            = 1;
         MESSAGE_NOT_FOUND = 2;
     }
+}
+
+message BatchAdvancePointerRequest {
+    // The advances to make. Two may name the same chat, for its DELIVERED and
+    // READ pointers, or the same pointer, where the higher value wins.
+    repeated Advance advances = 1 [(validate.rules).repeated = {
+        min_items: 1
+        max_items: 100
+    }];
+
+    // One pointer advance, with AdvancePointerRequest's fields and rules.
+    message Advance {
+        common.v1.ChatId chat_id = 1 [(validate.rules).message.required = true];
+
+        Pointer.Type pointer_type = 2 [(validate.rules).enum = {
+            in: [2, 3] // DELIVERED, READ
+        }];
+
+        MessageId new_value = 3 [(validate.rules).message.required = true];
+    }
+
+	common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message BatchAdvancePointerResponse {
+    Result result = 1;
+    enum Result {
+        OK = 0;
+    }
+
+    // One result per requested advance, in request order: results[i] is what
+    // AdvancePointer would have answered for advances[i]. Set only when
+    // result == OK.
+    repeated AdvancePointerResponse.Result results = 2;
 }
 
 message NotifyIsTypingRequest {

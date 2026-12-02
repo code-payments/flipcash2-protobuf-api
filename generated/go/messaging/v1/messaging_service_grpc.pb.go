@@ -31,6 +31,7 @@ const (
 	Messaging_GetReactionSummary_FullMethodName         = "/flipcash.messaging.v1.Messaging/GetReactionSummary"
 	Messaging_GetReactionSummaries_FullMethodName       = "/flipcash.messaging.v1.Messaging/GetReactionSummaries"
 	Messaging_AdvancePointer_FullMethodName             = "/flipcash.messaging.v1.Messaging/AdvancePointer"
+	Messaging_BatchAdvancePointer_FullMethodName        = "/flipcash.messaging.v1.Messaging/BatchAdvancePointer"
 	Messaging_NotifyIsTyping_FullMethodName             = "/flipcash.messaging.v1.Messaging/NotifyIsTyping"
 	Messaging_GetCashMessageReturnStatus_FullMethodName = "/flipcash.messaging.v1.Messaging/GetCashMessageReturnStatus"
 )
@@ -116,6 +117,19 @@ type MessagingClient interface {
 	GetReactionSummaries(ctx context.Context, in *GetReactionSummariesRequest, opts ...grpc.CallOption) (*GetReactionSummariesResponse, error)
 	// AdvancePointer advances a pointer in message history for a chat member.
 	AdvancePointer(ctx context.Context, in *AdvancePointerRequest, opts ...grpc.CallOption) (*AdvancePointerResponse, error)
+	// BatchAdvancePointer advances many of the caller's pointers, across any
+	// number of chats, in one call: for example the DELIVERED pointers of every
+	// chat a sync brought new messages to, or the READ pointers of a "mark all
+	// as read". Each advance is an AdvancePointer, with its checks, its result
+	// and its pointer update, answered on its own: one advance being DENIED or
+	// MESSAGE_NOT_FOUND leaves the others as they would be in a call of their
+	// own.
+	//
+	// The advances are independent and not atomic. A call that fails with an
+	// error may have made some of them; pointers only move forward, so the
+	// call is safe to retry as is, and an advance it already made is an OK
+	// that changes nothing.
+	BatchAdvancePointer(ctx context.Context, in *BatchAdvancePointerRequest, opts ...grpc.CallOption) (*BatchAdvancePointerResponse, error)
 	// NotifyIsTypingRequest notifies a chat that the sending member is typing.
 	//
 	// These requests are transient, and may be dropped at any point.
@@ -265,6 +279,16 @@ func (c *messagingClient) AdvancePointer(ctx context.Context, in *AdvancePointer
 	return out, nil
 }
 
+func (c *messagingClient) BatchAdvancePointer(ctx context.Context, in *BatchAdvancePointerRequest, opts ...grpc.CallOption) (*BatchAdvancePointerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchAdvancePointerResponse)
+	err := c.cc.Invoke(ctx, Messaging_BatchAdvancePointer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *messagingClient) NotifyIsTyping(ctx context.Context, in *NotifyIsTypingRequest, opts ...grpc.CallOption) (*NotifyIsTypingResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NotifyIsTypingResponse)
@@ -366,6 +390,19 @@ type MessagingServer interface {
 	GetReactionSummaries(context.Context, *GetReactionSummariesRequest) (*GetReactionSummariesResponse, error)
 	// AdvancePointer advances a pointer in message history for a chat member.
 	AdvancePointer(context.Context, *AdvancePointerRequest) (*AdvancePointerResponse, error)
+	// BatchAdvancePointer advances many of the caller's pointers, across any
+	// number of chats, in one call: for example the DELIVERED pointers of every
+	// chat a sync brought new messages to, or the READ pointers of a "mark all
+	// as read". Each advance is an AdvancePointer, with its checks, its result
+	// and its pointer update, answered on its own: one advance being DENIED or
+	// MESSAGE_NOT_FOUND leaves the others as they would be in a call of their
+	// own.
+	//
+	// The advances are independent and not atomic. A call that fails with an
+	// error may have made some of them; pointers only move forward, so the
+	// call is safe to retry as is, and an advance it already made is an OK
+	// that changes nothing.
+	BatchAdvancePointer(context.Context, *BatchAdvancePointerRequest) (*BatchAdvancePointerResponse, error)
 	// NotifyIsTypingRequest notifies a chat that the sending member is typing.
 	//
 	// These requests are transient, and may be dropped at any point.
@@ -421,6 +458,9 @@ func (UnimplementedMessagingServer) GetReactionSummaries(context.Context, *GetRe
 }
 func (UnimplementedMessagingServer) AdvancePointer(context.Context, *AdvancePointerRequest) (*AdvancePointerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AdvancePointer not implemented")
+}
+func (UnimplementedMessagingServer) BatchAdvancePointer(context.Context, *BatchAdvancePointerRequest) (*BatchAdvancePointerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BatchAdvancePointer not implemented")
 }
 func (UnimplementedMessagingServer) NotifyIsTyping(context.Context, *NotifyIsTypingRequest) (*NotifyIsTypingResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method NotifyIsTyping not implemented")
@@ -658,6 +698,24 @@ func _Messaging_AdvancePointer_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Messaging_BatchAdvancePointer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchAdvancePointerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MessagingServer).BatchAdvancePointer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Messaging_BatchAdvancePointer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MessagingServer).BatchAdvancePointer(ctx, req.(*BatchAdvancePointerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Messaging_NotifyIsTyping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NotifyIsTypingRequest)
 	if err := dec(in); err != nil {
@@ -744,6 +802,10 @@ var Messaging_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AdvancePointer",
 			Handler:    _Messaging_AdvancePointer_Handler,
+		},
+		{
+			MethodName: "BatchAdvancePointer",
+			Handler:    _Messaging_BatchAdvancePointer_Handler,
 		},
 		{
 			MethodName: "NotifyIsTyping",
