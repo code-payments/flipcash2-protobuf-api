@@ -171,6 +171,8 @@ Create a new version directory (`proto/{domain}/v2/`) rather than editing `v1`. 
 
 ## Git and Release Conventions
 
-- PRs are squash-merged to `main` with the PR number appended to the title, e.g. `Add GetGroupChatFeed RPC (#99)`. Commit titles are imperative and describe the API change.
+- Commit subjects and PR titles use conventional commits: `type(scope): summary`, with the summary in the imperative, starting lowercase, and describing the API change. Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`. The scope is optional and names the domain, e.g. `feat(chat): add the GetGroupChatFeed RPC`. Mark a breaking change with `!` after the type or scope.
+- PRs are squash-merged to `main`, and GitHub appends `(#N)`. A PR with a single commit lands with that commit's subject; a PR with several lands with the PR title, which then summarizes the whole change. So every commit subject follows the format, not only the PR title.
+- History before December 2026 uses plain imperative titles (`Add GetGroupChatFeed RPC (#99)`). Leave it as it is.
 - Releases are git tags `vMAJOR.MINOR.PATCH` (see `git tag` for the latest). Not every PR is tagged; a tag is cut when consumers need the change. Additive API changes bump MINOR. The one PATCH release so far (`v1.20.1`) was a fix that moved identifiers into `common` to break a Go import cycle.
 - Consumers pin the Go module to a tag, so anything merged to `main` is effectively published once tagged.
