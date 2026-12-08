@@ -9,15 +9,18 @@ import { MethodKind } from "@bufbuild/protobuf";
 /**
  * PaymentRequest manages payment requests: a creator asking others for money.
  * Requests are layered (see PaymentRequestMetadata): the first layer is where a
- * request is made, today a group chat (GroupChatPaymentRequest), and the second
- * is its type: a split (Split), where named members each owe a share, or a
- * collection (Collection), where any member may pay a fixed amount once. Every
- * kind shares its identity, creator, status, version and the RPCs below; what
- * each layer adds is documented on its message. DMs are not supported.
+ * request is made, a group chat (GroupChatPaymentRequest) or a DM
+ * (DmPaymentRequest), and the second is its type: a split (Split), where named
+ * members each owe a share, or a collection (Collection), where any member may
+ * pay a fixed amount once. A group chat request may be either type; a DM
+ * request is a collection alone, which the other member of the DM, the only
+ * one who can pay it, may pay once. Every kind shares its identity, creator,
+ * status, version and the RPCs below; what each layer adds is documented on
+ * its message.
  *
- * A group chat request is shown in its chat as a message. The creator first
- * calls CreatePaymentRequest, then sends the returned PaymentRequestId with
- * Messaging.SendMessage as a messaging.v1.PaymentRequestWidget. The message
+ * A request is shown in its chat, a group or a DM, as a message. The creator
+ * first calls CreatePaymentRequest, then sends the returned PaymentRequestId
+ * with Messaging.SendMessage as a messaging.v1.PaymentRequestWidget. The message
  * carries only the PaymentRequestId; clients get the request's kind, type and
  * status from GetPaymentRequest. The request is live from creation, sent
  * or not.
@@ -30,18 +33,20 @@ import { MethodKind } from "@bufbuild/protobuf";
  *
  * Anyone who can read the chat in full sees the request and who has paid (see
  * GetPayers); someone who can only preview the chat sees the widget but not
- * the request. Changes to a request are announced best effort on the
- * chat's event stream (see PaymentRequestUpdate); clients refetch a request
- * to reconcile any they missed.
+ * the request. In a DM, that is its two members alone. Changes to a request
+ * are announced best effort on the chat's event stream (see
+ * PaymentRequestUpdate); clients refetch a request to reconcile any they
+ * missed.
  *
  * A request's title and description are optional. In a group that is not
  * private, they are plaintext and moderated, and the widget is sent as plain
  * WidgetContent.
  *
- * In a private group, they are encrypted with the chat key (see
- * EncryptedPaymentRequestText), and the widget is sent inside
- * messaging.v1.EncryptedContent like everything else. The server still sees
- * everything else (the currency, ends_at, the shares or the collection's
+ * In a private group or a DM, they are encrypted with the chat's key, under
+ * the chat's own scheme (see EncryptedPaymentRequestText): plaintext text is
+ * refused there, and encrypted text is never moderated. The widget is sent
+ * inside messaging.v1.EncryptedContent like everything else. The server still
+ * sees everything else (the currency, ends_at, the shares or the collection's
  * amount, and every payment), since it has to check payments against them and
  * decide when a split is complete.
  *
@@ -52,12 +57,13 @@ export const PaymentRequest = {
   methods: {
     /**
      * CreatePaymentRequest creates a payment request of the kind the request
-     * carries. For a group chat request, the caller, who becomes its
-     * creator, must be able to send messages in the chat; a request's
-     * plaintext title and description, when it has any, are moderated
-     * together, as one text, and encrypted text is not. The request is OPEN
-     * and accepts payments as soon as it is created; the widget message the
-     * creator sends announces it.
+     * carries. The caller, who becomes its creator, must be able to send
+     * messages in the chat: for a group chat request, as the group's rules
+     * decide; for a DM request, as a member of a DM that already exists (a
+     * request never opens a DM). A request's plaintext title and description,
+     * when it has any, are moderated together, as one text, and encrypted
+     * text is not. The request is OPEN and accepts payments as soon as it is
+     * created; the widget message the creator sends announces it.
      *
      * @generated from rpc flipcash.paymentrequest.v1.PaymentRequest.CreatePaymentRequest
      */
@@ -71,8 +77,8 @@ export const PaymentRequest = {
      * GetPaymentRequest gets a payment request. The caller must be able to read
      * the chat in full (see messaging.v1.ViewMode FULL): in a group that is
      * not private, its members and anyone who satisfies its listener rules;
-     * in a private group, only its members. Being able to preview the chat is
-     * not enough.
+     * in a private group or a DM, only its members. Being able to preview the
+     * chat is not enough.
      *
      * A caller with a part in the request is also given it as a Payer (see
      * GetPaymentRequestResponse.caller_payer), so a client knows whether to
@@ -132,13 +138,15 @@ export const PaymentRequest = {
     },
     /**
      * GetChatPaymentRequests pages one section of the payment requests made
-     * in a group chat (every kind whose first layer is that chat): the OPEN
-     * ones, soonest to end first, or the RESOLVED ones, most recently
-     * resolved first (see GetChatPaymentRequestsRequest.section). Together
-     * the two sections are the chat's full history of requests, but for a
-     * request with no ends_at while it is OPEN, which neither lists (see
-     * Section.OPEN). A client showing both pages each on its own. The caller
-     * must be able to read the chat in full, as for GetPaymentRequest.
+     * in a chat, a group chat or a DM (every kind whose first layer is that
+     * chat): the OPEN ones, soonest to end first, or the RESOLVED ones, most
+     * recently resolved first (see GetChatPaymentRequestsRequest.section).
+     * Together the two sections are the chat's full history of requests, but
+     * for a request with no ends_at while it is OPEN, which neither lists
+     * (see Section.OPEN). A client showing both pages each on its own. The
+     * caller must be able to read the chat in full, as for
+     * GetPaymentRequest: a DM's requests are listed to its two members
+     * alone.
      *
      * A page's requests are current as of its read, and clients apply them by
      * version (see PaymentRequestMetadata) against what they already hold. A
