@@ -28,13 +28,19 @@ type CreatePaymentRequestResponse_Result int32
 const (
 	CreatePaymentRequestResponse_OK CreatePaymentRequestResponse_Result = 0
 	// The caller is not a member of the chat, or does not satisfy its
-	// speaker rules.
+	// speaker rules. For a DM request: the caller is not a member of the
+	// DM, the DM is the Flipcash team account's, or the DM does not
+	// exist.
 	CreatePaymentRequestResponse_DENIED CreatePaymentRequestResponse_Result = 1
-	// The chat a group chat request names is a DM.
+	// The chat does not fit the kind: the `group_chat` kind names a DM,
+	// or the `dm` kind names a group.
 	CreatePaymentRequestResponse_CHAT_NOT_SUPPORTED CreatePaymentRequestResponse_Result = 2
-	// The text is encrypted and the chat is not a private group.
+	// The text is encrypted and the chat is a group that is not private,
+	// or the text is encrypted under a scheme the chat does not take: a
+	// private group's under X25519_XCHACHA20POLY1305, or a DM's under
+	// CHAT_KEY_XCHACHA20POLY1305.
 	CreatePaymentRequestResponse_ENCRYPTION_NOT_ALLOWED CreatePaymentRequestResponse_Result = 3
-	// The chat is a private group and the text is set but not
+	// The chat is a private group or a DM and the text is set but not
 	// encrypted. A request with no text is never refused for this.
 	CreatePaymentRequestResponse_ENCRYPTION_REQUIRED CreatePaymentRequestResponse_Result = 4
 	// The request's ends_at is set and is not in the future, or is more
@@ -230,7 +236,8 @@ type GetChatPaymentRequestsResponse_Result int32
 
 const (
 	GetChatPaymentRequestsResponse_OK GetChatPaymentRequestsResponse_Result = 0
-	// The caller cannot read the chat in full, or the chat is a DM.
+	// The caller cannot read the chat in full: for a DM, the caller is
+	// not one of its two members.
 	GetChatPaymentRequestsResponse_DENIED GetChatPaymentRequestsResponse_Result = 1
 	// The chat doesn't exist.
 	GetChatPaymentRequestsResponse_NOT_FOUND GetChatPaymentRequestsResponse_Result = 2
@@ -585,6 +592,7 @@ type CreatePaymentRequestRequest struct {
 	// Types that are assignable to Kind:
 	//
 	//	*CreatePaymentRequestRequest_GroupChat
+	//	*CreatePaymentRequestRequest_Dm
 	Kind isCreatePaymentRequestRequest_Kind `protobuf_oneof:"kind"`
 	Auth *v1.Auth                           `protobuf:"bytes,10,opt,name=auth,proto3" json:"auth,omitempty"`
 }
@@ -640,6 +648,13 @@ func (x *CreatePaymentRequestRequest) GetGroupChat() *GroupChatPaymentRequest {
 	return nil
 }
 
+func (x *CreatePaymentRequestRequest) GetDm() *DmPaymentRequest {
+	if x, ok := x.GetKind().(*CreatePaymentRequestRequest_Dm); ok {
+		return x.Dm
+	}
+	return nil
+}
+
 func (x *CreatePaymentRequestRequest) GetAuth() *v1.Auth {
 	if x != nil {
 		return x.Auth
@@ -658,7 +673,17 @@ type CreatePaymentRequestRequest_GroupChat struct {
 	GroupChat *GroupChatPaymentRequest `protobuf:"bytes,2,opt,name=group_chat,json=groupChat,proto3,oneof"`
 }
 
+type CreatePaymentRequestRequest_Dm struct {
+	// A request in a DM: a collection the other member may pay once. The
+	// caller must be a member of the DM, and the DM must already exist:
+	// a request never opens a DM. Its text, when set, must be encrypted
+	// under X25519_XCHACHA20POLY1305 (see EncryptedPaymentRequestText).
+	Dm *DmPaymentRequest `protobuf:"bytes,3,opt,name=dm,proto3,oneof"`
+}
+
 func (*CreatePaymentRequestRequest_GroupChat) isCreatePaymentRequestRequest_Kind() {}
+
+func (*CreatePaymentRequestRequest_Dm) isCreatePaymentRequestRequest_Kind() {}
 
 type CreatePaymentRequestResponse struct {
 	state         protoimpl.MessageState
@@ -877,8 +902,9 @@ type GetChatPaymentRequestsRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// The group chat whose requests to page: every request whose
-	// GroupChatPaymentRequest.chat_id is this chat.
+	// The chat whose requests to page, a group chat or a DM: every request
+	// whose GroupChatPaymentRequest.chat_id or DmPaymentRequest.chat_id is
+	// this chat.
 	ChatId *v1.ChatId `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// Which requests to page, and in what order. A request is in at most one
 	// section at any moment, decided by its status (see
@@ -1551,7 +1577,7 @@ var file_paymentrequest_v1_paymentrequest_service_proto_rawDesc = []byte{
 	0x1d, 0x70, 0x61, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x2f,
 	0x76, 0x31, 0x2f, 0x6d, 0x6f, 0x64, 0x65, 0x6c, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x1a, 0x17,
 	0x76, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74, 0x65, 0x2f, 0x76, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74,
-	0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x22, 0x97, 0x02, 0x0a, 0x1b, 0x43, 0x72, 0x65, 0x61,
+	0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x22, 0xd7, 0x02, 0x0a, 0x1b, 0x43, 0x72, 0x65, 0x61,
 	0x74, 0x65, 0x50, 0x61, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74,
 	0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x5d, 0x0a, 0x0f, 0x69, 0x64, 0x65, 0x6d, 0x70,
 	0x6f, 0x74, 0x65, 0x6e, 0x63, 0x79, 0x5f, 0x6b, 0x65, 0x79, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b,
@@ -1564,7 +1590,11 @@ var file_paymentrequest_v1_paymentrequest_service_proto_rawDesc = []byte{
 	0x70, 0x63, 0x61, 0x73, 0x68, 0x2e, 0x70, 0x61, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x72, 0x65, 0x71,
 	0x75, 0x65, 0x73, 0x74, 0x2e, 0x76, 0x31, 0x2e, 0x47, 0x72, 0x6f, 0x75, 0x70, 0x43, 0x68, 0x61,
 	0x74, 0x50, 0x61, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x48,
-	0x00, 0x52, 0x09, 0x67, 0x72, 0x6f, 0x75, 0x70, 0x43, 0x68, 0x61, 0x74, 0x12, 0x36, 0x0a, 0x04,
+	0x00, 0x52, 0x09, 0x67, 0x72, 0x6f, 0x75, 0x70, 0x43, 0x68, 0x61, 0x74, 0x12, 0x3e, 0x0a, 0x02,
+	0x64, 0x6d, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x2c, 0x2e, 0x66, 0x6c, 0x69, 0x70, 0x63,
+	0x61, 0x73, 0x68, 0x2e, 0x70, 0x61, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x72, 0x65, 0x71, 0x75, 0x65,
+	0x73, 0x74, 0x2e, 0x76, 0x31, 0x2e, 0x44, 0x6d, 0x50, 0x61, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x52,
+	0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x48, 0x00, 0x52, 0x02, 0x64, 0x6d, 0x12, 0x36, 0x0a, 0x04,
 	0x61, 0x75, 0x74, 0x68, 0x18, 0x0a, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x18, 0x2e, 0x66, 0x6c, 0x69,
 	0x70, 0x63, 0x61, 0x73, 0x68, 0x2e, 0x63, 0x6f, 0x6d, 0x6d, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e,
 	0x41, 0x75, 0x74, 0x68, 0x42, 0x08, 0xfa, 0x42, 0x05, 0x8a, 0x01, 0x02, 0x10, 0x01, 0x52, 0x04,
@@ -1930,76 +1960,78 @@ var file_paymentrequest_v1_paymentrequest_service_proto_goTypes = []any{
 	(*MarkPaidResponse)(nil),                   // 22: flipcash.paymentrequest.v1.MarkPaidResponse
 	(*IdempotencyKey)(nil),                     // 23: flipcash.paymentrequest.v1.IdempotencyKey
 	(*GroupChatPaymentRequest)(nil),            // 24: flipcash.paymentrequest.v1.GroupChatPaymentRequest
-	(*v1.Auth)(nil),                            // 25: flipcash.common.v1.Auth
-	(*PaymentRequestMetadata)(nil),             // 26: flipcash.paymentrequest.v1.PaymentRequestMetadata
-	(v11.FlaggedCategory)(0),                   // 27: flipcash.moderation.v1.FlaggedCategory
-	(*PaymentRequestId)(nil),                   // 28: flipcash.paymentrequest.v1.PaymentRequestId
-	(*v1.IntentId)(nil),                        // 29: flipcash.common.v1.IntentId
-	(*Payer)(nil),                              // 30: flipcash.paymentrequest.v1.Payer
-	(*v1.ChatId)(nil),                          // 31: flipcash.common.v1.ChatId
-	(*v1.QueryOptions)(nil),                    // 32: flipcash.common.v1.QueryOptions
-	(*v1.PagingToken)(nil),                     // 33: flipcash.common.v1.PagingToken
-	(*v1.UserId)(nil),                          // 34: flipcash.common.v1.UserId
+	(*DmPaymentRequest)(nil),                   // 25: flipcash.paymentrequest.v1.DmPaymentRequest
+	(*v1.Auth)(nil),                            // 26: flipcash.common.v1.Auth
+	(*PaymentRequestMetadata)(nil),             // 27: flipcash.paymentrequest.v1.PaymentRequestMetadata
+	(v11.FlaggedCategory)(0),                   // 28: flipcash.moderation.v1.FlaggedCategory
+	(*PaymentRequestId)(nil),                   // 29: flipcash.paymentrequest.v1.PaymentRequestId
+	(*v1.IntentId)(nil),                        // 30: flipcash.common.v1.IntentId
+	(*Payer)(nil),                              // 31: flipcash.paymentrequest.v1.Payer
+	(*v1.ChatId)(nil),                          // 32: flipcash.common.v1.ChatId
+	(*v1.QueryOptions)(nil),                    // 33: flipcash.common.v1.QueryOptions
+	(*v1.PagingToken)(nil),                     // 34: flipcash.common.v1.PagingToken
+	(*v1.UserId)(nil),                          // 35: flipcash.common.v1.UserId
 }
 var file_paymentrequest_v1_paymentrequest_service_proto_depIdxs = []int32{
 	23, // 0: flipcash.paymentrequest.v1.CreatePaymentRequestRequest.idempotency_key:type_name -> flipcash.paymentrequest.v1.IdempotencyKey
 	24, // 1: flipcash.paymentrequest.v1.CreatePaymentRequestRequest.group_chat:type_name -> flipcash.paymentrequest.v1.GroupChatPaymentRequest
-	25, // 2: flipcash.paymentrequest.v1.CreatePaymentRequestRequest.auth:type_name -> flipcash.common.v1.Auth
-	0,  // 3: flipcash.paymentrequest.v1.CreatePaymentRequestResponse.result:type_name -> flipcash.paymentrequest.v1.CreatePaymentRequestResponse.Result
-	26, // 4: flipcash.paymentrequest.v1.CreatePaymentRequestResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
-	27, // 5: flipcash.paymentrequest.v1.CreatePaymentRequestResponse.flagged_category:type_name -> flipcash.moderation.v1.FlaggedCategory
-	28, // 6: flipcash.paymentrequest.v1.GetPaymentRequestRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
-	25, // 7: flipcash.paymentrequest.v1.GetPaymentRequestRequest.auth:type_name -> flipcash.common.v1.Auth
-	1,  // 8: flipcash.paymentrequest.v1.GetPaymentRequestResponse.result:type_name -> flipcash.paymentrequest.v1.GetPaymentRequestResponse.Result
-	26, // 9: flipcash.paymentrequest.v1.GetPaymentRequestResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
-	29, // 10: flipcash.paymentrequest.v1.GetPaymentRequestResponse.payment_intent_id:type_name -> flipcash.common.v1.IntentId
-	30, // 11: flipcash.paymentrequest.v1.GetPaymentRequestResponse.caller_payer:type_name -> flipcash.paymentrequest.v1.Payer
-	31, // 12: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.chat_id:type_name -> flipcash.common.v1.ChatId
-	2,  // 13: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.section:type_name -> flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.Section
-	32, // 14: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.query_options:type_name -> flipcash.common.v1.QueryOptions
-	25, // 15: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.auth:type_name -> flipcash.common.v1.Auth
-	3,  // 16: flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.result:type_name -> flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.Result
-	26, // 17: flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.payment_requests:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
-	33, // 18: flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.paging_token:type_name -> flipcash.common.v1.PagingToken
-	28, // 19: flipcash.paymentrequest.v1.GetPaymentIntentIdRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
-	25, // 20: flipcash.paymentrequest.v1.GetPaymentIntentIdRequest.auth:type_name -> flipcash.common.v1.Auth
-	4,  // 21: flipcash.paymentrequest.v1.GetPaymentIntentIdResponse.result:type_name -> flipcash.paymentrequest.v1.GetPaymentIntentIdResponse.Result
-	29, // 22: flipcash.paymentrequest.v1.GetPaymentIntentIdResponse.payment_intent_id:type_name -> flipcash.common.v1.IntentId
-	28, // 23: flipcash.paymentrequest.v1.GetPayersRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
-	5,  // 24: flipcash.paymentrequest.v1.GetPayersRequest.section:type_name -> flipcash.paymentrequest.v1.GetPayersRequest.Section
-	32, // 25: flipcash.paymentrequest.v1.GetPayersRequest.query_options:type_name -> flipcash.common.v1.QueryOptions
-	25, // 26: flipcash.paymentrequest.v1.GetPayersRequest.auth:type_name -> flipcash.common.v1.Auth
-	6,  // 27: flipcash.paymentrequest.v1.GetPayersResponse.result:type_name -> flipcash.paymentrequest.v1.GetPayersResponse.Result
-	30, // 28: flipcash.paymentrequest.v1.GetPayersResponse.payers:type_name -> flipcash.paymentrequest.v1.Payer
-	33, // 29: flipcash.paymentrequest.v1.GetPayersResponse.paging_token:type_name -> flipcash.common.v1.PagingToken
-	28, // 30: flipcash.paymentrequest.v1.ClosePaymentRequestRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
-	25, // 31: flipcash.paymentrequest.v1.ClosePaymentRequestRequest.auth:type_name -> flipcash.common.v1.Auth
-	7,  // 32: flipcash.paymentrequest.v1.ClosePaymentRequestResponse.result:type_name -> flipcash.paymentrequest.v1.ClosePaymentRequestResponse.Result
-	26, // 33: flipcash.paymentrequest.v1.ClosePaymentRequestResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
-	28, // 34: flipcash.paymentrequest.v1.MarkPaidRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
-	34, // 35: flipcash.paymentrequest.v1.MarkPaidRequest.user_id:type_name -> flipcash.common.v1.UserId
-	25, // 36: flipcash.paymentrequest.v1.MarkPaidRequest.auth:type_name -> flipcash.common.v1.Auth
-	8,  // 37: flipcash.paymentrequest.v1.MarkPaidResponse.result:type_name -> flipcash.paymentrequest.v1.MarkPaidResponse.Result
-	26, // 38: flipcash.paymentrequest.v1.MarkPaidResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
-	9,  // 39: flipcash.paymentrequest.v1.PaymentRequest.CreatePaymentRequest:input_type -> flipcash.paymentrequest.v1.CreatePaymentRequestRequest
-	11, // 40: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentRequest:input_type -> flipcash.paymentrequest.v1.GetPaymentRequestRequest
-	15, // 41: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentIntentId:input_type -> flipcash.paymentrequest.v1.GetPaymentIntentIdRequest
-	13, // 42: flipcash.paymentrequest.v1.PaymentRequest.GetChatPaymentRequests:input_type -> flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest
-	17, // 43: flipcash.paymentrequest.v1.PaymentRequest.GetPayers:input_type -> flipcash.paymentrequest.v1.GetPayersRequest
-	19, // 44: flipcash.paymentrequest.v1.PaymentRequest.ClosePaymentRequest:input_type -> flipcash.paymentrequest.v1.ClosePaymentRequestRequest
-	21, // 45: flipcash.paymentrequest.v1.PaymentRequest.MarkPaid:input_type -> flipcash.paymentrequest.v1.MarkPaidRequest
-	10, // 46: flipcash.paymentrequest.v1.PaymentRequest.CreatePaymentRequest:output_type -> flipcash.paymentrequest.v1.CreatePaymentRequestResponse
-	12, // 47: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentRequest:output_type -> flipcash.paymentrequest.v1.GetPaymentRequestResponse
-	16, // 48: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentIntentId:output_type -> flipcash.paymentrequest.v1.GetPaymentIntentIdResponse
-	14, // 49: flipcash.paymentrequest.v1.PaymentRequest.GetChatPaymentRequests:output_type -> flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse
-	18, // 50: flipcash.paymentrequest.v1.PaymentRequest.GetPayers:output_type -> flipcash.paymentrequest.v1.GetPayersResponse
-	20, // 51: flipcash.paymentrequest.v1.PaymentRequest.ClosePaymentRequest:output_type -> flipcash.paymentrequest.v1.ClosePaymentRequestResponse
-	22, // 52: flipcash.paymentrequest.v1.PaymentRequest.MarkPaid:output_type -> flipcash.paymentrequest.v1.MarkPaidResponse
-	46, // [46:53] is the sub-list for method output_type
-	39, // [39:46] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	25, // 2: flipcash.paymentrequest.v1.CreatePaymentRequestRequest.dm:type_name -> flipcash.paymentrequest.v1.DmPaymentRequest
+	26, // 3: flipcash.paymentrequest.v1.CreatePaymentRequestRequest.auth:type_name -> flipcash.common.v1.Auth
+	0,  // 4: flipcash.paymentrequest.v1.CreatePaymentRequestResponse.result:type_name -> flipcash.paymentrequest.v1.CreatePaymentRequestResponse.Result
+	27, // 5: flipcash.paymentrequest.v1.CreatePaymentRequestResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
+	28, // 6: flipcash.paymentrequest.v1.CreatePaymentRequestResponse.flagged_category:type_name -> flipcash.moderation.v1.FlaggedCategory
+	29, // 7: flipcash.paymentrequest.v1.GetPaymentRequestRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
+	26, // 8: flipcash.paymentrequest.v1.GetPaymentRequestRequest.auth:type_name -> flipcash.common.v1.Auth
+	1,  // 9: flipcash.paymentrequest.v1.GetPaymentRequestResponse.result:type_name -> flipcash.paymentrequest.v1.GetPaymentRequestResponse.Result
+	27, // 10: flipcash.paymentrequest.v1.GetPaymentRequestResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
+	30, // 11: flipcash.paymentrequest.v1.GetPaymentRequestResponse.payment_intent_id:type_name -> flipcash.common.v1.IntentId
+	31, // 12: flipcash.paymentrequest.v1.GetPaymentRequestResponse.caller_payer:type_name -> flipcash.paymentrequest.v1.Payer
+	32, // 13: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.chat_id:type_name -> flipcash.common.v1.ChatId
+	2,  // 14: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.section:type_name -> flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.Section
+	33, // 15: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.query_options:type_name -> flipcash.common.v1.QueryOptions
+	26, // 16: flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest.auth:type_name -> flipcash.common.v1.Auth
+	3,  // 17: flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.result:type_name -> flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.Result
+	27, // 18: flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.payment_requests:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
+	34, // 19: flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse.paging_token:type_name -> flipcash.common.v1.PagingToken
+	29, // 20: flipcash.paymentrequest.v1.GetPaymentIntentIdRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
+	26, // 21: flipcash.paymentrequest.v1.GetPaymentIntentIdRequest.auth:type_name -> flipcash.common.v1.Auth
+	4,  // 22: flipcash.paymentrequest.v1.GetPaymentIntentIdResponse.result:type_name -> flipcash.paymentrequest.v1.GetPaymentIntentIdResponse.Result
+	30, // 23: flipcash.paymentrequest.v1.GetPaymentIntentIdResponse.payment_intent_id:type_name -> flipcash.common.v1.IntentId
+	29, // 24: flipcash.paymentrequest.v1.GetPayersRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
+	5,  // 25: flipcash.paymentrequest.v1.GetPayersRequest.section:type_name -> flipcash.paymentrequest.v1.GetPayersRequest.Section
+	33, // 26: flipcash.paymentrequest.v1.GetPayersRequest.query_options:type_name -> flipcash.common.v1.QueryOptions
+	26, // 27: flipcash.paymentrequest.v1.GetPayersRequest.auth:type_name -> flipcash.common.v1.Auth
+	6,  // 28: flipcash.paymentrequest.v1.GetPayersResponse.result:type_name -> flipcash.paymentrequest.v1.GetPayersResponse.Result
+	31, // 29: flipcash.paymentrequest.v1.GetPayersResponse.payers:type_name -> flipcash.paymentrequest.v1.Payer
+	34, // 30: flipcash.paymentrequest.v1.GetPayersResponse.paging_token:type_name -> flipcash.common.v1.PagingToken
+	29, // 31: flipcash.paymentrequest.v1.ClosePaymentRequestRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
+	26, // 32: flipcash.paymentrequest.v1.ClosePaymentRequestRequest.auth:type_name -> flipcash.common.v1.Auth
+	7,  // 33: flipcash.paymentrequest.v1.ClosePaymentRequestResponse.result:type_name -> flipcash.paymentrequest.v1.ClosePaymentRequestResponse.Result
+	27, // 34: flipcash.paymentrequest.v1.ClosePaymentRequestResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
+	29, // 35: flipcash.paymentrequest.v1.MarkPaidRequest.payment_request_id:type_name -> flipcash.paymentrequest.v1.PaymentRequestId
+	35, // 36: flipcash.paymentrequest.v1.MarkPaidRequest.user_id:type_name -> flipcash.common.v1.UserId
+	26, // 37: flipcash.paymentrequest.v1.MarkPaidRequest.auth:type_name -> flipcash.common.v1.Auth
+	8,  // 38: flipcash.paymentrequest.v1.MarkPaidResponse.result:type_name -> flipcash.paymentrequest.v1.MarkPaidResponse.Result
+	27, // 39: flipcash.paymentrequest.v1.MarkPaidResponse.payment_request:type_name -> flipcash.paymentrequest.v1.PaymentRequestMetadata
+	9,  // 40: flipcash.paymentrequest.v1.PaymentRequest.CreatePaymentRequest:input_type -> flipcash.paymentrequest.v1.CreatePaymentRequestRequest
+	11, // 41: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentRequest:input_type -> flipcash.paymentrequest.v1.GetPaymentRequestRequest
+	15, // 42: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentIntentId:input_type -> flipcash.paymentrequest.v1.GetPaymentIntentIdRequest
+	13, // 43: flipcash.paymentrequest.v1.PaymentRequest.GetChatPaymentRequests:input_type -> flipcash.paymentrequest.v1.GetChatPaymentRequestsRequest
+	17, // 44: flipcash.paymentrequest.v1.PaymentRequest.GetPayers:input_type -> flipcash.paymentrequest.v1.GetPayersRequest
+	19, // 45: flipcash.paymentrequest.v1.PaymentRequest.ClosePaymentRequest:input_type -> flipcash.paymentrequest.v1.ClosePaymentRequestRequest
+	21, // 46: flipcash.paymentrequest.v1.PaymentRequest.MarkPaid:input_type -> flipcash.paymentrequest.v1.MarkPaidRequest
+	10, // 47: flipcash.paymentrequest.v1.PaymentRequest.CreatePaymentRequest:output_type -> flipcash.paymentrequest.v1.CreatePaymentRequestResponse
+	12, // 48: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentRequest:output_type -> flipcash.paymentrequest.v1.GetPaymentRequestResponse
+	16, // 49: flipcash.paymentrequest.v1.PaymentRequest.GetPaymentIntentId:output_type -> flipcash.paymentrequest.v1.GetPaymentIntentIdResponse
+	14, // 50: flipcash.paymentrequest.v1.PaymentRequest.GetChatPaymentRequests:output_type -> flipcash.paymentrequest.v1.GetChatPaymentRequestsResponse
+	18, // 51: flipcash.paymentrequest.v1.PaymentRequest.GetPayers:output_type -> flipcash.paymentrequest.v1.GetPayersResponse
+	20, // 52: flipcash.paymentrequest.v1.PaymentRequest.ClosePaymentRequest:output_type -> flipcash.paymentrequest.v1.ClosePaymentRequestResponse
+	22, // 53: flipcash.paymentrequest.v1.PaymentRequest.MarkPaid:output_type -> flipcash.paymentrequest.v1.MarkPaidResponse
+	47, // [47:54] is the sub-list for method output_type
+	40, // [40:47] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_paymentrequest_v1_paymentrequest_service_proto_init() }
@@ -2010,6 +2042,7 @@ func file_paymentrequest_v1_paymentrequest_service_proto_init() {
 	file_paymentrequest_v1_model_proto_init()
 	file_paymentrequest_v1_paymentrequest_service_proto_msgTypes[0].OneofWrappers = []any{
 		(*CreatePaymentRequestRequest_GroupChat)(nil),
+		(*CreatePaymentRequestRequest_Dm)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

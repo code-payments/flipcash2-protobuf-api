@@ -5,7 +5,7 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Message, proto3, protoInt64 } from "@bufbuild/protobuf";
-import { GroupChatPaymentRequest, IdempotencyKey, Payer, PaymentRequestId, PaymentRequestMetadata } from "./model_pb";
+import { DmPaymentRequest, GroupChatPaymentRequest, IdempotencyKey, Payer, PaymentRequestId, PaymentRequestMetadata } from "./model_pb";
 import { Auth, ChatId, IntentId, PagingToken, QueryOptions, UserId } from "../../common/v1/common_pb";
 import { FlaggedCategory } from "../../moderation/v1/model_pb";
 
@@ -39,6 +39,17 @@ export class CreatePaymentRequestRequest extends Message<CreatePaymentRequestReq
      */
     value: GroupChatPaymentRequest;
     case: "groupChat";
+  } | {
+    /**
+     * A request in a DM: a collection the other member may pay once. The
+     * caller must be a member of the DM, and the DM must already exist:
+     * a request never opens a DM. Its text, when set, must be encrypted
+     * under X25519_XCHACHA20POLY1305 (see EncryptedPaymentRequestText).
+     *
+     * @generated from field: flipcash.paymentrequest.v1.DmPaymentRequest dm = 3;
+     */
+    value: DmPaymentRequest;
+    case: "dm";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   /**
@@ -56,6 +67,7 @@ export class CreatePaymentRequestRequest extends Message<CreatePaymentRequestReq
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "idempotency_key", kind: "message", T: IdempotencyKey },
     { no: 2, name: "group_chat", kind: "message", T: GroupChatPaymentRequest, oneof: "kind" },
+    { no: 3, name: "dm", kind: "message", T: DmPaymentRequest, oneof: "kind" },
     { no: 10, name: "auth", kind: "message", T: Auth },
   ]);
 
@@ -143,28 +155,34 @@ export enum CreatePaymentRequestResponse_Result {
 
   /**
    * The caller is not a member of the chat, or does not satisfy its
-   * speaker rules.
+   * speaker rules. For a DM request: the caller is not a member of the
+   * DM, the DM is the Flipcash team account's, or the DM does not
+   * exist.
    *
    * @generated from enum value: DENIED = 1;
    */
   DENIED = 1,
 
   /**
-   * The chat a group chat request names is a DM.
+   * The chat does not fit the kind: the `group_chat` kind names a DM,
+   * or the `dm` kind names a group.
    *
    * @generated from enum value: CHAT_NOT_SUPPORTED = 2;
    */
   CHAT_NOT_SUPPORTED = 2,
 
   /**
-   * The text is encrypted and the chat is not a private group.
+   * The text is encrypted and the chat is a group that is not private,
+   * or the text is encrypted under a scheme the chat does not take: a
+   * private group's under X25519_XCHACHA20POLY1305, or a DM's under
+   * CHAT_KEY_XCHACHA20POLY1305.
    *
    * @generated from enum value: ENCRYPTION_NOT_ALLOWED = 3;
    */
   ENCRYPTION_NOT_ALLOWED = 3,
 
   /**
-   * The chat is a private group and the text is set but not
+   * The chat is a private group or a DM and the text is set but not
    * encrypted. A request with no text is never refused for this.
    *
    * @generated from enum value: ENCRYPTION_REQUIRED = 4;
@@ -388,8 +406,9 @@ proto3.util.setEnumType(GetPaymentRequestResponse_Result, "flipcash.paymentreque
  */
 export class GetChatPaymentRequestsRequest extends Message<GetChatPaymentRequestsRequest> {
   /**
-   * The group chat whose requests to page: every request whose
-   * GroupChatPaymentRequest.chat_id is this chat.
+   * The chat whose requests to page, a group chat or a DM: every request
+   * whose GroupChatPaymentRequest.chat_id or DmPaymentRequest.chat_id is
+   * this chat.
    *
    * @generated from field: flipcash.common.v1.ChatId chat_id = 1;
    */
@@ -573,7 +592,8 @@ export enum GetChatPaymentRequestsResponse_Result {
   OK = 0,
 
   /**
-   * The caller cannot read the chat in full, or the chat is a DM.
+   * The caller cannot read the chat in full: for a DM, the caller is
+   * not one of its two members.
    *
    * @generated from enum value: DENIED = 1;
    */

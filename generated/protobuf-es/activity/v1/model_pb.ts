@@ -546,13 +546,13 @@ export class BoostedReaction extends Message<BoostedReaction> {
  * intent.v1.ChatMetadata.RequestedPayment). It is
  * what the payment was for when it was made and is not kept up to date: the
  * request may since have been closed or expired, and the viewer may no longer
- * be a member of its group, in which case fetching the request is denied.
+ * be a member of its chat, in which case fetching the request is denied.
  *
  * @generated from message flipcash.activity.v1.RequestedPayment
  */
 export class RequestedPayment extends Message<RequestedPayment> {
   /**
-   * The group chat the payment request is in.
+   * The chat, a group or a DM, the payment request is in.
    *
    * @generated from field: flipcash.common.v1.ChatId chat_id = 1;
    */
