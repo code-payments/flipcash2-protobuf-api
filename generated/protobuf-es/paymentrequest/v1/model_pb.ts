@@ -176,12 +176,12 @@ export class IdempotencyKey extends Message<IdempotencyKey> {
  * changes it made at its version. Clients refetch a request to reconcile any
  * update they missed, for example when they show its widget.
  *
- * Requests are layered. The first layer is where the request lives: today a
- * group chat (GroupChatPaymentRequest). Within it, the second layer is the
- * type of request: a split (Split) or a collection (Collection). Kinds and
- * types added later each
- * get a new arm; a client renders a request whose arm it does not know as
- * unsupported.
+ * Requests are layered. The first layer is where the request lives: a group
+ * chat (GroupChatPaymentRequest) or a DM (DmPaymentRequest). Within it, the
+ * second layer is the type of request: in a group chat, a split (Split) or a
+ * collection (Collection); in a DM, a collection alone. Kinds and types added
+ * later each get a new arm; a client renders a request whose arm it does not
+ * know as unsupported.
  *
  * @generated from message flipcash.paymentrequest.v1.PaymentRequestMetadata
  */
@@ -256,6 +256,14 @@ export class PaymentRequestMetadata extends Message<PaymentRequestMetadata> {
      */
     value: GroupChatPaymentRequest;
     case: "groupChat";
+  } | {
+    /**
+     * A request made in a DM.
+     *
+     * @generated from field: flipcash.paymentrequest.v1.DmPaymentRequest dm = 11;
+     */
+    value: DmPaymentRequest;
+    case: "dm";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   constructor(data?: PartialMessage<PaymentRequestMetadata>) {
@@ -274,6 +282,7 @@ export class PaymentRequestMetadata extends Message<PaymentRequestMetadata> {
     { no: 6, name: "version", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 7, name: "payer_summary", kind: "message", T: PayerSummary },
     { no: 10, name: "group_chat", kind: "message", T: GroupChatPaymentRequest, oneof: "kind" },
+    { no: 11, name: "dm", kind: "message", T: DmPaymentRequest, oneof: "kind" },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PaymentRequestMetadata {
@@ -365,6 +374,75 @@ export class GroupChatPaymentRequest extends Message<GroupChatPaymentRequest> {
 
   static equals(a: GroupChatPaymentRequest | PlainMessage<GroupChatPaymentRequest> | undefined, b: GroupChatPaymentRequest | PlainMessage<GroupChatPaymentRequest> | undefined): boolean {
     return proto3.util.equals(GroupChatPaymentRequest, a, b);
+  }
+}
+
+/**
+ * DmPaymentRequest is a payment request made in a DM. It is shown in that DM
+ * as a message carrying a messaging.v1.PaymentRequestWidget, sent inside
+ * messaging.v1.EncryptedContent, and who may see or act on it is decided by
+ * the DM: only its two members.
+ *
+ * A DM request is a collection alone: a fixed amount that the other member of
+ * the DM, the only one who can pay it, may pay once. Like any collection it
+ * has no target and is never COMPLETED: it stays OPEN after that payment,
+ * until the creator closes it or it reaches its ends_at, if it has one, and
+ * clients show it paid from PaymentRequestMetadata.payer_summary.
+ *
+ * @generated from message flipcash.paymentrequest.v1.DmPaymentRequest
+ */
+export class DmPaymentRequest extends Message<DmPaymentRequest> {
+  /**
+   * The DM the request was created for. Only its two members can see the
+   * request: the creator, and the other member, who alone can pay it.
+   * Clients render a PaymentRequestWidget whose request belongs to a
+   * different chat than the message carrying it as unsupported.
+   *
+   * @generated from field: flipcash.common.v1.ChatId chat_id = 1;
+   */
+  chatId?: ChatId;
+
+  /**
+   * The type of request. A collection alone, for now.
+   *
+   * @generated from oneof flipcash.paymentrequest.v1.DmPaymentRequest.type
+   */
+  type: {
+    /**
+     * The other member may pay the creator a fixed amount, once.
+     *
+     * @generated from field: flipcash.paymentrequest.v1.Collection collection = 2;
+     */
+    value: Collection;
+    case: "collection";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<DmPaymentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.paymentrequest.v1.DmPaymentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "chat_id", kind: "message", T: ChatId },
+    { no: 2, name: "collection", kind: "message", T: Collection, oneof: "type" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DmPaymentRequest {
+    return new DmPaymentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DmPaymentRequest {
+    return new DmPaymentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DmPaymentRequest {
+    return new DmPaymentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DmPaymentRequest | PlainMessage<DmPaymentRequest> | undefined, b: DmPaymentRequest | PlainMessage<DmPaymentRequest> | undefined): boolean {
+    return proto3.util.equals(DmPaymentRequest, a, b);
   }
 }
 
@@ -496,7 +574,12 @@ export class Split extends Message<Split> {
  * the creator closes it, and is not listed while OPEN (see
  * PaymentRequest.GetChatPaymentRequests).
  *
- * The title and description, both optional, are in `text`, as for a Split.
+ * A collection is made in a group chat (GroupChatPaymentRequest) or in a DM
+ * (DmPaymentRequest), and works the same in both. In a DM, the other member is
+ * the only member who may contribute.
+ *
+ * The title and description, both optional, are in `text`: plaintext in a
+ * group that is not private, and encrypted in a private group or a DM.
  * Everything else is plaintext everywhere, because the server checks each
  * payment against payment_amount.
  *
@@ -519,8 +602,8 @@ export class Collection extends Message<Collection> {
     case: "plaintext";
   } | {
     /**
-     * Set in a private group. Not moderated, since the server cannot
-     * read it.
+     * Set in a private group or a DM. Not moderated, since the server
+     * cannot read it.
      *
      * @generated from field: flipcash.paymentrequest.v1.EncryptedPaymentRequestText encrypted = 2;
      */
@@ -698,17 +781,26 @@ export class PaymentRequestText extends Message<PaymentRequestText> {
 }
 
 /**
- * EncryptedPaymentRequestText is a private group's PaymentRequestText,
- * encrypted with the chat key every member holds. The server stores it as-is
- * and cannot read it.
+ * EncryptedPaymentRequestText is the PaymentRequestText of a request in a
+ * private group or a DM, encrypted with the chat's key, which only its members
+ * hold. The server stores it as-is and cannot read it, so it is never
+ * moderated. The scheme is the chat's: a private group's request text uses
+ * CHAT_KEY_XCHACHA20POLY1305, and a DM's uses X25519_XCHACHA20POLY1305. Each
+ * is refused in the other kind of chat, and a DM request's text, when set,
+ * must be encrypted: plaintext text in a DM is refused.
  *
- * For scheme CHAT_KEY_XCHACHA20POLY1305, the creator encrypts with
- * XChaCha20-Poly1305, as for messaging.v1.EncryptedContent but with its own
- * aad:
+ * For either scheme, the creator encrypts with XChaCha20-Poly1305, as for
+ * messaging.v1.EncryptedContent but with its own aad. For scheme
+ * CHAT_KEY_XCHACHA20POLY1305 (a private group's):
  *   key       = the group's chat key
  *   nonce     = 24 fresh random bytes, set in `nonce` below
  *   plaintext = the serialized PaymentRequestText
  *   aad       = "flipcash-group-payment-request-e2ee-v1" || chat_id || creator_id
+ * For scheme X25519_XCHACHA20POLY1305 (a DM's):
+ *   key       = the DM chat key (messaging.v1.EncryptedContent, DMs, step 3)
+ *   nonce     = 24 fresh random bytes, set in `nonce` below
+ *   plaintext = the serialized PaymentRequestText
+ *   aad       = "flipcash-dm-payment-request-e2ee-v1" || chat_id || creator_id
  * chat_id is the raw bytes of common.v1.ChatId.value for the request's chat,
  * and creator_id is the raw bytes of common.v1.UserId.value for
  * PaymentRequestMetadata.creator. Never reuse a nonce, and do not substitute a
@@ -716,9 +808,10 @@ export class PaymentRequestText extends Message<PaymentRequestText> {
  *
  * A member decrypts with the chat key and the same aad, so the server cannot
  * move the text to another chat or attribute it to another creator, and the
- * distinct prefix keeps payment request text, poll text and message content
- * from being swapped for each other. The request ID is not bound, since the
- * server assigns it after the text is encrypted.
+ * distinct prefixes keep payment request text, poll text and message content,
+ * and a group's text and a DM's, from being swapped for each other. The
+ * request ID is not bound, since the server assigns it after the text is
+ * encrypted.
  *
  * @generated from message flipcash.paymentrequest.v1.EncryptedPaymentRequestText
  */
@@ -795,11 +888,20 @@ export enum EncryptedPaymentRequestText_Scheme {
    * @generated from enum value: CHAT_KEY_XCHACHA20POLY1305 = 1;
    */
   CHAT_KEY_XCHACHA20POLY1305 = 1,
+
+  /**
+   * The DM's chat key, which the two members derive from each other's
+   * public keys (see messaging.v1.EncryptedContent, DMs).
+   *
+   * @generated from enum value: X25519_XCHACHA20POLY1305 = 2;
+   */
+  X25519_XCHACHA20POLY1305 = 2,
 }
 // Retrieve enum metadata with: proto3.getEnumType(EncryptedPaymentRequestText_Scheme)
 proto3.util.setEnumType(EncryptedPaymentRequestText_Scheme, "flipcash.paymentrequest.v1.EncryptedPaymentRequestText.Scheme", [
   { no: 0, name: "UNKNOWN" },
   { no: 1, name: "CHAT_KEY_XCHACHA20POLY1305" },
+  { no: 2, name: "X25519_XCHACHA20POLY1305" },
 ]);
 
 /**

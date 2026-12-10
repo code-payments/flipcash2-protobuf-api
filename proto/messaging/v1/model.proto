@@ -24,14 +24,25 @@ message MessageId {
 // ClientMessageId is a client-generated identifier for a message send.
 //
 // It serves two purposes:
-//  - Idempotency: the server dedups on this value, so a retried SendMessage
-//    (e.g. after a network failure) returns the originally created message
-//    instead of assigning a new sequence number and creating a duplicate.
-//  - Correlation: clients use it to match an optimistic local echo to the
-//    server-assigned Message returned in the response.
+//  - Idempotency: a SendMessage carrying an ID the caller already sent with
+//    in the same chat is answered with the message that send created, rather
+//    than creating a duplicate, for at least 30 days after that send. A retry
+//    after a network failure is safe for that long. Past it the server may no
+//    longer recognize the ID, and a send reusing it creates a new message, so
+//    a client unsure whether an older send landed checks for it before
+//    sending again. A send carrying an ID the server still recognizes as
+//    another sender's in the chat is DENIED; it is never answered with their
+//    message.
+//  - Correlation: the message carries the ID back (Message.client_message_id),
+//    so the sender's clients match it to the optimistic local echo of the
+//    same send on any copy of the message they receive, not only the
+//    SendMessage response.
 //
-// Unlike MessageId, this is owned by the client and is not the message's
-// canonical identity; it is typically a randomly generated UUID.
+// It is not an identity, and the server does not enforce that it is unique:
+// generate a fresh random value (a UUID) for every new send, and reuse it only
+// to retry that send. Two messages in a chat may carry the same value, so a
+// client matches it only against its own pending sends, by sender and value.
+// MessageId is the message's identity.
 message ClientMessageId {
     bytes value = 1 [(validate.rules).bytes = {
         min_len: 16
@@ -63,7 +74,9 @@ message Message {
     // value — they  carry the previous count forward, so every message reports
     // the running total. A member's unread count is computed entirely on the
     // client as the difference between the latest message's unread_seq and the
-    // unread_seq of the message at their READ pointer.
+    // unread_seq of the message at their READ pointer, which the pointer
+    // usually carries (see Pointer.unread_seq). A message's unread_seq never
+    // changes once it is sent; edits and deletes leave it as it was.
     uint64 unread_seq = 5;
 
     // If set, the timestamp this message was last edited at. Absent on messages
@@ -124,6 +137,20 @@ message Message {
     // Per-viewer, like EmojiReaction.self_reactor. Absent on every message
     // from a server that does not redact.
     bool redacted = 9;
+
+    // The client message ID the sender's client sent this message with (see
+    // SendMessageRequest.client_message_id), so the sender's clients can match
+    // any copy of it to the optimistic local echo of that send: the
+    // SendMessage response, an event, a GetMessages or GetDelta page, a push.
+    //
+    // Set only on a message a user sent with SendMessage. Unset on a message
+    // the server wrote (cash, system and the Flipcash team's messages), on one
+    // sent before this field was added, and on a redacted copy. Carried to
+    // every reader, though only the sender's clients have a use for it.
+    //
+    // Not unique (see ClientMessageId): a client matches it only against its
+    // own pending sends, by sender_id and value.
+    ClientMessageId client_message_id = 10;
 }
 
 // ViewMode is what a client intends to render from a read of a chat's
@@ -324,8 +351,9 @@ message CashContent {
     // contributes to a collection, with a payment (see
     // intent.v1.ChatMetadata.RequestedPayment), so clients render it
     // against the request; such a message is from the payer, with the
-    // request's creator as its single_receiver. Unset on every other cash
-    // message.
+    // request's creator as its single_receiver, and is posted in the
+    // request's chat, a group or a DM. In a DM it carries no return offer
+    // (see payment_return). Unset on every other cash message.
     paymentrequest.v1.PaymentRequestId payment_request_id = 6;
 
     // How this payment takes part in a return: it may be offered for
@@ -531,10 +559,12 @@ message PollWidget {
 // request was created for, whatever the request's status; otherwise the send
 // is DENIED.
 //
-// In a private group, it is sent inside EncryptedContent, so the server cannot
-// check any of this. Clients render the widget as unsupported if the request's
-// chat (GroupChatPaymentRequest.chat_id) is not the chat the message is in, or
-// the request's creator is not the message's sender.
+// In a private group or a DM, it is sent inside EncryptedContent, like
+// everything else there, so the server cannot check any of this; a DM takes
+// no plain WidgetContent. Clients render the widget as unsupported if the
+// request's chat (GroupChatPaymentRequest.chat_id or DmPaymentRequest.chat_id)
+// is not the chat the message is in, or the request's creator is not the
+// message's sender.
 message PaymentRequestWidget {
     paymentrequest.v1.PaymentRequestId payment_request_id = 1 [(validate.rules).message.required = true];
 }
@@ -570,6 +600,8 @@ message DeletedContent {
 //    described under "Media" below
 //  - MediaContent, as described under "Media" below
 //  - ReplyContent, whose own content is a TextContent or a MediaContent
+//  - WidgetContent carrying a PaymentRequestWidget, in a DM or a private
+//    group alike (see PaymentRequestWidget)
 // The server cannot enforce this, nor anything TextContent says of its link
 // previews: a recipient applies those rules itself after decrypting, and
 // renders a preview that breaks one as unsupported. A client that decrypts
@@ -997,6 +1029,45 @@ message Pointer {
 
     // Timestamp the pointer was last advanced at
     google.protobuf.Timestamp ts = 4 [(validate.rules).timestamp.required = true];
+
+    // The unread_seq of the message at value (see Message.unread_seq), so a
+    // client computes the member's unread count from the chat's latest message
+    // and this pointer alone, without fetching the message at value.
+    //
+    // Set only on a READ pointer, and only when the server recorded it with
+    // the pointer's current value: absent on a pointer last advanced before
+    // the server began recording it, and in the rare case the record does not
+    // match the pointer, until the pointer next advances. Never set on a
+    // DELIVERED pointer. A client works out a chat's unread count in order:
+    //  1. No READ pointer at all (a member who has neither read nor sent in
+    //     the chat): every message counting toward unread is unread, the
+    //     latest message's unread_seq.
+    //  2. A READ pointer at or past the latest message: nothing is unread.
+    //  3. Otherwise, with unread_seq set: the latest message's unread_seq
+    //     minus this value.
+    //  4. Otherwise: the latest message's unread_seq minus that of the message
+    //     at value, fetched.
+    //
+    // value and unread_seq are one state and move together: a client keeps
+    // both from the same Pointer, never the highest value from one copy and
+    // an unread_seq from another. A copy whose value is higher than the one
+    // held replaces both, so one without unread_seq (written by a server that
+    // did not record it) clears the unread_seq held; a copy whose value is
+    // not higher is ignored whole, however late it arrives.
+    //
+    // A client advancing its own READ pointer learns of it from no Pointer in
+    // a group: AdvancePointerResponse carries none, and a group's pointer
+    // advances are published to no one. It sets its pointer's value and
+    // unread_seq itself, from the message it advanced to, which is what the
+    // server records.
+    UnreadSequence unread_seq = 5;
+}
+
+// UnreadSequence is a message's unread_seq (see Message.unread_seq), wrapped
+// so its absence is told apart from a real 0: a pointer at a message that
+// precedes every message counting toward unread carries 0.
+message UnreadSequence {
+    uint64 value = 1;
 }
 
 message MessageIdBatch {

@@ -100,6 +100,20 @@ service Messaging {
     // AdvancePointer advances a pointer in message history for a chat member.
     rpc AdvancePointer(AdvancePointerRequest) returns (AdvancePointerResponse);
 
+    // BatchAdvancePointer advances many of the caller's pointers, across any
+    // number of chats, in one call: for example the DELIVERED pointers of every
+    // chat a sync brought new messages to, or the READ pointers of a "mark all
+    // as read". Each advance is an AdvancePointer, with its checks, its result
+    // and its pointer update, answered on its own: one advance being DENIED or
+    // MESSAGE_NOT_FOUND leaves the others as they would be in a call of their
+    // own.
+    //
+    // The advances are independent and not atomic. A call that fails with an
+    // error may have made some of them; pointers only move forward, so the
+    // call is safe to retry as is, and an advance it already made is an OK
+    // that changes nothing.
+    rpc BatchAdvancePointer(BatchAdvancePointerRequest) returns (BatchAdvancePointerResponse);
+
     // NotifyIsTypingRequest notifies a chat that the sending member is typing.
     //
     // These requests are transient, and may be dropped at any point.
@@ -258,9 +272,13 @@ message SendMessageRequest {
         max_items: 1
     }];
 
-    // Client-generated idempotency token for this send. Used to dedup retried
-    // sends and to correlate the optimistic local echo with the server-assigned
-    // message returned in the response.
+    // Client-generated idempotency token for this send: a fresh random value
+    // for every new send, reused only to retry it. A retry is answered with
+    // the message the first send created, for as long as ClientMessageId
+    // describes, and an ID another sender's message in this chat carries is
+    // DENIED. The message carries the ID back (Message.client_message_id), so
+    // the client matches its optimistic local echo on any copy of the message,
+    // not only this response.
     ClientMessageId client_message_id = 3 [(validate.rules).message.required = true];
 
     common.v1.Auth auth = 10 [(validate.rules).message.required = true];
@@ -270,6 +288,9 @@ message SendMessageResponse {
     Result result = 1;
     enum Result {
         OK                     = 0;
+        // The send is refused: the caller may not send this content to the
+        // chat, or client_message_id is carried by a message someone else sent
+        // in it (see ClientMessageId).
         DENIED                 = 1;
         // The content is EncryptedContent and the chat is neither a DM nor a
         // private group, or its scheme is not the one the chat uses.
@@ -562,6 +583,40 @@ message AdvancePointerResponse {
         DENIED            = 1;
         MESSAGE_NOT_FOUND = 2;
     }
+}
+
+message BatchAdvancePointerRequest {
+    // The advances to make. Two may name the same chat, for its DELIVERED and
+    // READ pointers, or the same pointer, where the higher value wins.
+    repeated Advance advances = 1 [(validate.rules).repeated = {
+        min_items: 1
+        max_items: 100
+    }];
+
+    // One pointer advance, with AdvancePointerRequest's fields and rules.
+    message Advance {
+        common.v1.ChatId chat_id = 1 [(validate.rules).message.required = true];
+
+        Pointer.Type pointer_type = 2 [(validate.rules).enum = {
+            in: [2, 3] // DELIVERED, READ
+        }];
+
+        MessageId new_value = 3 [(validate.rules).message.required = true];
+    }
+
+	common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message BatchAdvancePointerResponse {
+    Result result = 1;
+    enum Result {
+        OK = 0;
+    }
+
+    // One result per requested advance, in request order: results[i] is what
+    // AdvancePointer would have answered for advances[i]. Set only when
+    // result == OK.
+    repeated AdvancePointerResponse.Result results = 2;
 }
 
 message NotifyIsTypingRequest {

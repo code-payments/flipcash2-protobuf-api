@@ -837,13 +837,13 @@ func (x *BoostedReaction) GetEmoji() *v11.Emoji {
 // intent.v1.ChatMetadata.RequestedPayment). It is
 // what the payment was for when it was made and is not kept up to date: the
 // request may since have been closed or expired, and the viewer may no longer
-// be a member of its group, in which case fetching the request is denied.
+// be a member of its chat, in which case fetching the request is denied.
 type RequestedPayment struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// The group chat the payment request is in.
+	// The chat, a group or a DM, the payment request is in.
 	ChatId *v1.ChatId `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// The payment request paid into.
 	PaymentRequestId *v12.PaymentRequestId `protobuf:"bytes,2,opt,name=payment_request_id,json=paymentRequestId,proto3" json:"payment_request_id,omitempty"`

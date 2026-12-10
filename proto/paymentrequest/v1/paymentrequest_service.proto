@@ -13,15 +13,18 @@ import "validate/validate.proto";
 
 // PaymentRequest manages payment requests: a creator asking others for money.
 // Requests are layered (see PaymentRequestMetadata): the first layer is where a
-// request is made, today a group chat (GroupChatPaymentRequest), and the second
-// is its type: a split (Split), where named members each owe a share, or a
-// collection (Collection), where any member may pay a fixed amount once. Every
-// kind shares its identity, creator, status, version and the RPCs below; what
-// each layer adds is documented on its message. DMs are not supported.
+// request is made, a group chat (GroupChatPaymentRequest) or a DM
+// (DmPaymentRequest), and the second is its type: a split (Split), where named
+// members each owe a share, or a collection (Collection), where any member may
+// pay a fixed amount once. A group chat request may be either type; a DM
+// request is a collection alone, which the other member of the DM, the only
+// one who can pay it, may pay once. Every kind shares its identity, creator,
+// status, version and the RPCs below; what each layer adds is documented on
+// its message.
 //
-// A group chat request is shown in its chat as a message. The creator first
-// calls CreatePaymentRequest, then sends the returned PaymentRequestId with
-// Messaging.SendMessage as a messaging.v1.PaymentRequestWidget. The message
+// A request is shown in its chat, a group or a DM, as a message. The creator
+// first calls CreatePaymentRequest, then sends the returned PaymentRequestId
+// with Messaging.SendMessage as a messaging.v1.PaymentRequestWidget. The message
 // carries only the PaymentRequestId; clients get the request's kind, type and
 // status from GetPaymentRequest. The request is live from creation, sent
 // or not.
@@ -34,35 +37,38 @@ import "validate/validate.proto";
 //
 // Anyone who can read the chat in full sees the request and who has paid (see
 // GetPayers); someone who can only preview the chat sees the widget but not
-// the request. Changes to a request are announced best effort on the
-// chat's event stream (see PaymentRequestUpdate); clients refetch a request
-// to reconcile any they missed.
+// the request. In a DM, that is its two members alone. Changes to a request
+// are announced best effort on the chat's event stream (see
+// PaymentRequestUpdate); clients refetch a request to reconcile any they
+// missed.
 //
 // A request's title and description are optional. In a group that is not
 // private, they are plaintext and moderated, and the widget is sent as plain
 // WidgetContent.
 //
-// In a private group, they are encrypted with the chat key (see
-// EncryptedPaymentRequestText), and the widget is sent inside
-// messaging.v1.EncryptedContent like everything else. The server still sees
-// everything else (the currency, ends_at, the shares or the collection's
+// In a private group or a DM, they are encrypted with the chat's key, under
+// the chat's own scheme (see EncryptedPaymentRequestText): plaintext text is
+// refused there, and encrypted text is never moderated. The widget is sent
+// inside messaging.v1.EncryptedContent like everything else. The server still
+// sees everything else (the currency, ends_at, the shares or the collection's
 // amount, and every payment), since it has to check payments against them and
 // decide when a split is complete.
 service PaymentRequest {
     // CreatePaymentRequest creates a payment request of the kind the request
-    // carries. For a group chat request, the caller, who becomes its
-    // creator, must be able to send messages in the chat; a request's
-    // plaintext title and description, when it has any, are moderated
-    // together, as one text, and encrypted text is not. The request is OPEN
-    // and accepts payments as soon as it is created; the widget message the
-    // creator sends announces it.
+    // carries. The caller, who becomes its creator, must be able to send
+    // messages in the chat: for a group chat request, as the group's rules
+    // decide; for a DM request, as a member of a DM that already exists (a
+    // request never opens a DM). A request's plaintext title and description,
+    // when it has any, are moderated together, as one text, and encrypted
+    // text is not. The request is OPEN and accepts payments as soon as it is
+    // created; the widget message the creator sends announces it.
     rpc CreatePaymentRequest(CreatePaymentRequestRequest) returns (CreatePaymentRequestResponse);
 
     // GetPaymentRequest gets a payment request. The caller must be able to read
     // the chat in full (see messaging.v1.ViewMode FULL): in a group that is
     // not private, its members and anyone who satisfies its listener rules;
-    // in a private group, only its members. Being able to preview the chat is
-    // not enough.
+    // in a private group or a DM, only its members. Being able to preview the
+    // chat is not enough.
     //
     // A caller with a part in the request is also given it as a Payer (see
     // GetPaymentRequestResponse.caller_payer), so a client knows whether to
@@ -106,13 +112,15 @@ service PaymentRequest {
     rpc GetPaymentIntentId(GetPaymentIntentIdRequest) returns (GetPaymentIntentIdResponse);
 
     // GetChatPaymentRequests pages one section of the payment requests made
-    // in a group chat (every kind whose first layer is that chat): the OPEN
-    // ones, soonest to end first, or the RESOLVED ones, most recently
-    // resolved first (see GetChatPaymentRequestsRequest.section). Together
-    // the two sections are the chat's full history of requests, but for a
-    // request with no ends_at while it is OPEN, which neither lists (see
-    // Section.OPEN). A client showing both pages each on its own. The caller
-    // must be able to read the chat in full, as for GetPaymentRequest.
+    // in a chat, a group chat or a DM (every kind whose first layer is that
+    // chat): the OPEN ones, soonest to end first, or the RESOLVED ones, most
+    // recently resolved first (see GetChatPaymentRequestsRequest.section).
+    // Together the two sections are the chat's full history of requests, but
+    // for a request with no ends_at while it is OPEN, which neither lists
+    // (see Section.OPEN). A client showing both pages each on its own. The
+    // caller must be able to read the chat in full, as for
+    // GetPaymentRequest: a DM's requests are listed to its two members
+    // alone.
     //
     // A page's requests are current as of its read, and clients apply them by
     // version (see PaymentRequestMetadata) against what they already hold. A
@@ -179,6 +187,12 @@ message CreatePaymentRequestRequest {
         // split's shares; that share is created paid (Paid.Creator),
         // and at least one share must name someone else.
         GroupChatPaymentRequest group_chat = 2;
+
+        // A request in a DM: a collection the other member may pay once. The
+        // caller must be a member of the DM, and the DM must already exist:
+        // a request never opens a DM. Its text, when set, must be encrypted
+        // under X25519_XCHACHA20POLY1305 (see EncryptedPaymentRequestText).
+        DmPaymentRequest        dm         = 3;
     }
 
     common.v1.Auth auth = 10 [(validate.rules).message.required = true];
@@ -189,13 +203,19 @@ message CreatePaymentRequestResponse {
     enum Result {
         OK                     = 0;
         // The caller is not a member of the chat, or does not satisfy its
-        // speaker rules.
+        // speaker rules. For a DM request: the caller is not a member of the
+        // DM, the DM is the Flipcash team account's, or the DM does not
+        // exist.
         DENIED                 = 1;
-        // The chat a group chat request names is a DM.
+        // The chat does not fit the kind: the `group_chat` kind names a DM,
+        // or the `dm` kind names a group.
         CHAT_NOT_SUPPORTED     = 2;
-        // The text is encrypted and the chat is not a private group.
+        // The text is encrypted and the chat is a group that is not private,
+        // or the text is encrypted under a scheme the chat does not take: a
+        // private group's under X25519_XCHACHA20POLY1305, or a DM's under
+        // CHAT_KEY_XCHACHA20POLY1305.
         ENCRYPTION_NOT_ALLOWED = 3;
-        // The chat is a private group and the text is set but not
+        // The chat is a private group or a DM and the text is set but not
         // encrypted. A request with no text is never refused for this.
         ENCRYPTION_REQUIRED    = 4;
         // The request's ends_at is set and is not in the future, or is more
@@ -276,8 +296,9 @@ message GetPaymentRequestResponse {
 }
 
 message GetChatPaymentRequestsRequest {
-    // The group chat whose requests to page: every request whose
-    // GroupChatPaymentRequest.chat_id is this chat.
+    // The chat whose requests to page, a group chat or a DM: every request
+    // whose GroupChatPaymentRequest.chat_id or DmPaymentRequest.chat_id is
+    // this chat.
     common.v1.ChatId chat_id = 1 [(validate.rules).message.required = true];
 
     // Which requests to page, and in what order. A request is in at most one
@@ -325,7 +346,8 @@ message GetChatPaymentRequestsResponse {
     Result result = 1;
     enum Result {
         OK        = 0;
-        // The caller cannot read the chat in full, or the chat is a DM.
+        // The caller cannot read the chat in full: for a DM, the caller is
+        // not one of its two members.
         DENIED    = 1;
         // The chat doesn't exist.
         NOT_FOUND = 2;

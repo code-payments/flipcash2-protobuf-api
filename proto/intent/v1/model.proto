@@ -129,14 +129,15 @@ message ChatMetadata {
         messaging.v1.Emoji emoji = 2 [(validate.rules).message.required = true];
     }
 
-    // For paying into a payment request made in a group chat (see
+    // For paying into a payment request made in a group chat or a DM (see
     // paymentrequest.v1.PaymentRequest): the payer's own unpaid share of a
     // paymentrequest.v1.Split, or the payer's contribution to a
     // paymentrequest.v1.Collection. The payment is a SendPublicPayment, never
     // a multi payment, from the payer to the request's creator, and pays
     // exactly what is asked:
     //
-    //   - The chat_id must be the group the request was created for.
+    //   - The chat_id must be the chat, the group or the DM, the request was
+    //     created for.
     //   - The payment's one destination must be the creator's owner account.
     //     The creator never pays into their own request.
     //   - The payment's currency must be the request's, and its native amount
@@ -160,10 +161,10 @@ message ChatMetadata {
     // payer's paymentrequest.v1.Payer becoming paid by a paymentrequest.v1.Paid
     // carrying the payment's intent (for a split, the share's paid), announces
     // the change as a paymentrequest.v1.PaymentRequestUpdate, and posts one
-    // messaging.v1.CashContent message into the group as the payer, with the
-    // creator as its single_receiver and the request's ID in its
-    // payment_request_id. If it was a split's last unpaid share, the request
-    // becomes COMPLETED.
+    // messaging.v1.CashContent message into the request's chat, the group or
+    // the DM, as the payer, with the creator as its single_receiver and the
+    // request's ID in its payment_request_id. If it was a split's last unpaid
+    // share, the request becomes COMPLETED.
     message RequestedPayment {
         // The payment request paid into.
         paymentrequest.v1.PaymentRequestId payment_request_id = 1 [(validate.rules).message.required = true];

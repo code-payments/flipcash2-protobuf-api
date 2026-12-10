@@ -4721,6 +4721,298 @@ var _ interface {
 	ErrorName() string
 } = AdvancePointerResponseValidationError{}
 
+// Validate checks the field values on BatchAdvancePointerRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BatchAdvancePointerRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchAdvancePointerRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BatchAdvancePointerRequestMultiError, or nil if none found.
+func (m *BatchAdvancePointerRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchAdvancePointerRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if l := len(m.GetAdvances()); l < 1 || l > 100 {
+		err := BatchAdvancePointerRequestValidationError{
+			field:  "Advances",
+			reason: "value must contain between 1 and 100 items, inclusive",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	for idx, item := range m.GetAdvances() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BatchAdvancePointerRequestValidationError{
+						field:  fmt.Sprintf("Advances[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BatchAdvancePointerRequestValidationError{
+						field:  fmt.Sprintf("Advances[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BatchAdvancePointerRequestValidationError{
+					field:  fmt.Sprintf("Advances[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if m.GetAuth() == nil {
+		err := BatchAdvancePointerRequestValidationError{
+			field:  "Auth",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetAuth()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BatchAdvancePointerRequestValidationError{
+					field:  "Auth",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BatchAdvancePointerRequestValidationError{
+					field:  "Auth",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetAuth()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BatchAdvancePointerRequestValidationError{
+				field:  "Auth",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return BatchAdvancePointerRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchAdvancePointerRequestMultiError is an error wrapping multiple
+// validation errors returned by BatchAdvancePointerRequest.ValidateAll() if
+// the designated constraints aren't met.
+type BatchAdvancePointerRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchAdvancePointerRequestMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchAdvancePointerRequestMultiError) AllErrors() []error { return m }
+
+// BatchAdvancePointerRequestValidationError is the validation error returned
+// by BatchAdvancePointerRequest.Validate if the designated constraints aren't met.
+type BatchAdvancePointerRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchAdvancePointerRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchAdvancePointerRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchAdvancePointerRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchAdvancePointerRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchAdvancePointerRequestValidationError) ErrorName() string {
+	return "BatchAdvancePointerRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchAdvancePointerRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchAdvancePointerRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchAdvancePointerRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchAdvancePointerRequestValidationError{}
+
+// Validate checks the field values on BatchAdvancePointerResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BatchAdvancePointerResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchAdvancePointerResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BatchAdvancePointerResponseMultiError, or nil if none found.
+func (m *BatchAdvancePointerResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchAdvancePointerResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Result
+
+	if len(errors) > 0 {
+		return BatchAdvancePointerResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchAdvancePointerResponseMultiError is an error wrapping multiple
+// validation errors returned by BatchAdvancePointerResponse.ValidateAll() if
+// the designated constraints aren't met.
+type BatchAdvancePointerResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchAdvancePointerResponseMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchAdvancePointerResponseMultiError) AllErrors() []error { return m }
+
+// BatchAdvancePointerResponseValidationError is the validation error returned
+// by BatchAdvancePointerResponse.Validate if the designated constraints
+// aren't met.
+type BatchAdvancePointerResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchAdvancePointerResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchAdvancePointerResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchAdvancePointerResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchAdvancePointerResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchAdvancePointerResponseValidationError) ErrorName() string {
+	return "BatchAdvancePointerResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchAdvancePointerResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchAdvancePointerResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchAdvancePointerResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchAdvancePointerResponseValidationError{}
+
 // Validate checks the field values on NotifyIsTypingRequest with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -5371,3 +5663,204 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = GetCashMessageReturnStatusResponseValidationError{}
+
+// Validate checks the field values on BatchAdvancePointerRequest_Advance with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the first error encountered is returned, or nil if there are
+// no violations.
+func (m *BatchAdvancePointerRequest_Advance) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchAdvancePointerRequest_Advance
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the result is a list of violation errors wrapped in
+// BatchAdvancePointerRequest_AdvanceMultiError, or nil if none found.
+func (m *BatchAdvancePointerRequest_Advance) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchAdvancePointerRequest_Advance) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.GetChatId() == nil {
+		err := BatchAdvancePointerRequest_AdvanceValidationError{
+			field:  "ChatId",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetChatId()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BatchAdvancePointerRequest_AdvanceValidationError{
+					field:  "ChatId",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BatchAdvancePointerRequest_AdvanceValidationError{
+					field:  "ChatId",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetChatId()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BatchAdvancePointerRequest_AdvanceValidationError{
+				field:  "ChatId",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if _, ok := _BatchAdvancePointerRequest_Advance_PointerType_InLookup[m.GetPointerType()]; !ok {
+		err := BatchAdvancePointerRequest_AdvanceValidationError{
+			field:  "PointerType",
+			reason: "value must be in list [DELIVERED READ]",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.GetNewValue() == nil {
+		err := BatchAdvancePointerRequest_AdvanceValidationError{
+			field:  "NewValue",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetNewValue()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BatchAdvancePointerRequest_AdvanceValidationError{
+					field:  "NewValue",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BatchAdvancePointerRequest_AdvanceValidationError{
+					field:  "NewValue",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetNewValue()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BatchAdvancePointerRequest_AdvanceValidationError{
+				field:  "NewValue",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return BatchAdvancePointerRequest_AdvanceMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchAdvancePointerRequest_AdvanceMultiError is an error wrapping multiple
+// validation errors returned by
+// BatchAdvancePointerRequest_Advance.ValidateAll() if the designated
+// constraints aren't met.
+type BatchAdvancePointerRequest_AdvanceMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchAdvancePointerRequest_AdvanceMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchAdvancePointerRequest_AdvanceMultiError) AllErrors() []error { return m }
+
+// BatchAdvancePointerRequest_AdvanceValidationError is the validation error
+// returned by BatchAdvancePointerRequest_Advance.Validate if the designated
+// constraints aren't met.
+type BatchAdvancePointerRequest_AdvanceValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchAdvancePointerRequest_AdvanceValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchAdvancePointerRequest_AdvanceValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchAdvancePointerRequest_AdvanceValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchAdvancePointerRequest_AdvanceValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchAdvancePointerRequest_AdvanceValidationError) ErrorName() string {
+	return "BatchAdvancePointerRequest_AdvanceValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchAdvancePointerRequest_AdvanceValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchAdvancePointerRequest_Advance.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchAdvancePointerRequest_AdvanceValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchAdvancePointerRequest_AdvanceValidationError{}
+
+var _BatchAdvancePointerRequest_Advance_PointerType_InLookup = map[Pointer_Type]struct{}{
+	2: {},
+	3: {},
+}

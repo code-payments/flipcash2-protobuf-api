@@ -123,14 +123,25 @@ export class MessageId extends Message$1<MessageId> {
  * ClientMessageId is a client-generated identifier for a message send.
  *
  * It serves two purposes:
- *  - Idempotency: the server dedups on this value, so a retried SendMessage
- *    (e.g. after a network failure) returns the originally created message
- *    instead of assigning a new sequence number and creating a duplicate.
- *  - Correlation: clients use it to match an optimistic local echo to the
- *    server-assigned Message returned in the response.
+ *  - Idempotency: a SendMessage carrying an ID the caller already sent with
+ *    in the same chat is answered with the message that send created, rather
+ *    than creating a duplicate, for at least 30 days after that send. A retry
+ *    after a network failure is safe for that long. Past it the server may no
+ *    longer recognize the ID, and a send reusing it creates a new message, so
+ *    a client unsure whether an older send landed checks for it before
+ *    sending again. A send carrying an ID the server still recognizes as
+ *    another sender's in the chat is DENIED; it is never answered with their
+ *    message.
+ *  - Correlation: the message carries the ID back (Message.client_message_id),
+ *    so the sender's clients match it to the optimistic local echo of the
+ *    same send on any copy of the message they receive, not only the
+ *    SendMessage response.
  *
- * Unlike MessageId, this is owned by the client and is not the message's
- * canonical identity; it is typically a randomly generated UUID.
+ * It is not an identity, and the server does not enforce that it is unique:
+ * generate a fresh random value (a UUID) for every new send, and reuse it only
+ * to retry that send. Two messages in a chat may carry the same value, so a
+ * client matches it only against its own pending sends, by sender and value.
+ * MessageId is the message's identity.
  *
  * @generated from message flipcash.messaging.v1.ClientMessageId
  */
@@ -210,7 +221,9 @@ export class Message extends Message$1<Message> {
    * value — they  carry the previous count forward, so every message reports
    * the running total. A member's unread count is computed entirely on the
    * client as the difference between the latest message's unread_seq and the
-   * unread_seq of the message at their READ pointer.
+   * unread_seq of the message at their READ pointer, which the pointer
+   * usually carries (see Pointer.unread_seq). A message's unread_seq never
+   * changes once it is sent; edits and deletes leave it as it was.
    *
    * @generated from field: uint64 unread_seq = 5;
    */
@@ -291,6 +304,24 @@ export class Message extends Message$1<Message> {
    */
   redacted = false;
 
+  /**
+   * The client message ID the sender's client sent this message with (see
+   * SendMessageRequest.client_message_id), so the sender's clients can match
+   * any copy of it to the optimistic local echo of that send: the
+   * SendMessage response, an event, a GetMessages or GetDelta page, a push.
+   *
+   * Set only on a message a user sent with SendMessage. Unset on a message
+   * the server wrote (cash, system and the Flipcash team's messages), on one
+   * sent before this field was added, and on a redacted copy. Carried to
+   * every reader, though only the sender's clients have a use for it.
+   *
+   * Not unique (see ClientMessageId): a client matches it only against its
+   * own pending sends, by sender_id and value.
+   *
+   * @generated from field: flipcash.messaging.v1.ClientMessageId client_message_id = 10;
+   */
+  clientMessageId?: ClientMessageId;
+
   constructor(data?: PartialMessage<Message>) {
     super();
     proto3.util.initPartial(data, this);
@@ -308,6 +339,7 @@ export class Message extends Message$1<Message> {
     { no: 7, name: "event_sequence", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 8, name: "reactions", kind: "message", T: ReactionSummary },
     { no: 9, name: "redacted", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 10, name: "client_message_id", kind: "message", T: ClientMessageId },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Message {
@@ -659,8 +691,9 @@ export class CashContent extends Message$1<CashContent> {
    * contributes to a collection, with a payment (see
    * intent.v1.ChatMetadata.RequestedPayment), so clients render it
    * against the request; such a message is from the payer, with the
-   * request's creator as its single_receiver. Unset on every other cash
-   * message.
+   * request's creator as its single_receiver, and is posted in the
+   * request's chat, a group or a DM. In a DM it carries no return offer
+   * (see payment_return). Unset on every other cash message.
    *
    * @generated from field: flipcash.paymentrequest.v1.PaymentRequestId payment_request_id = 6;
    */
@@ -1496,10 +1529,12 @@ export class PollWidget extends Message$1<PollWidget> {
  * request was created for, whatever the request's status; otherwise the send
  * is DENIED.
  *
- * In a private group, it is sent inside EncryptedContent, so the server cannot
- * check any of this. Clients render the widget as unsupported if the request's
- * chat (GroupChatPaymentRequest.chat_id) is not the chat the message is in, or
- * the request's creator is not the message's sender.
+ * In a private group or a DM, it is sent inside EncryptedContent, like
+ * everything else there, so the server cannot check any of this; a DM takes
+ * no plain WidgetContent. Clients render the widget as unsupported if the
+ * request's chat (GroupChatPaymentRequest.chat_id or DmPaymentRequest.chat_id)
+ * is not the chat the message is in, or the request's creator is not the
+ * message's sender.
  *
  * @generated from message flipcash.messaging.v1.PaymentRequestWidget
  */
@@ -1609,6 +1644,8 @@ export class DeletedContent extends Message$1<DeletedContent> {
  *    described under "Media" below
  *  - MediaContent, as described under "Media" below
  *  - ReplyContent, whose own content is a TextContent or a MediaContent
+ *  - WidgetContent carrying a PaymentRequestWidget, in a DM or a private
+ *    group alike (see PaymentRequestWidget)
  * The server cannot enforce this, nor anything TextContent says of its link
  * previews: a recipient applies those rules itself after decrypting, and
  * renders a preview that breaks one as unsupported. A client that decrypts
@@ -2415,6 +2452,42 @@ export class Pointer extends Message$1<Pointer> {
    */
   ts?: Timestamp;
 
+  /**
+   * The unread_seq of the message at value (see Message.unread_seq), so a
+   * client computes the member's unread count from the chat's latest message
+   * and this pointer alone, without fetching the message at value.
+   *
+   * Set only on a READ pointer, and only when the server recorded it with
+   * the pointer's current value: absent on a pointer last advanced before
+   * the server began recording it, and in the rare case the record does not
+   * match the pointer, until the pointer next advances. Never set on a
+   * DELIVERED pointer. A client works out a chat's unread count in order:
+   *  1. No READ pointer at all (a member who has neither read nor sent in
+   *     the chat): every message counting toward unread is unread, the
+   *     latest message's unread_seq.
+   *  2. A READ pointer at or past the latest message: nothing is unread.
+   *  3. Otherwise, with unread_seq set: the latest message's unread_seq
+   *     minus this value.
+   *  4. Otherwise: the latest message's unread_seq minus that of the message
+   *     at value, fetched.
+   *
+   * value and unread_seq are one state and move together: a client keeps
+   * both from the same Pointer, never the highest value from one copy and
+   * an unread_seq from another. A copy whose value is higher than the one
+   * held replaces both, so one without unread_seq (written by a server that
+   * did not record it) clears the unread_seq held; a copy whose value is
+   * not higher is ignored whole, however late it arrives.
+   *
+   * A client advancing its own READ pointer learns of it from no Pointer in
+   * a group: AdvancePointerResponse carries none, and a group's pointer
+   * advances are published to no one. It sets its pointer's value and
+   * unread_seq itself, from the message it advanced to, which is what the
+   * server records.
+   *
+   * @generated from field: flipcash.messaging.v1.UnreadSequence unread_seq = 5;
+   */
+  unreadSeq?: UnreadSequence;
+
   constructor(data?: PartialMessage<Pointer>) {
     super();
     proto3.util.initPartial(data, this);
@@ -2427,6 +2500,7 @@ export class Pointer extends Message$1<Pointer> {
     { no: 2, name: "user_id", kind: "message", T: UserId },
     { no: 3, name: "value", kind: "message", T: MessageId },
     { no: 4, name: "ts", kind: "message", T: Timestamp },
+    { no: 5, name: "unread_seq", kind: "message", T: UnreadSequence },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Pointer {
@@ -2479,6 +2553,47 @@ proto3.util.setEnumType(Pointer_Type, "flipcash.messaging.v1.Pointer.Type", [
   { no: 2, name: "DELIVERED" },
   { no: 3, name: "READ" },
 ]);
+
+/**
+ * UnreadSequence is a message's unread_seq (see Message.unread_seq), wrapped
+ * so its absence is told apart from a real 0: a pointer at a message that
+ * precedes every message counting toward unread carries 0.
+ *
+ * @generated from message flipcash.messaging.v1.UnreadSequence
+ */
+export class UnreadSequence extends Message$1<UnreadSequence> {
+  /**
+   * @generated from field: uint64 value = 1;
+   */
+  value = protoInt64.zero;
+
+  constructor(data?: PartialMessage<UnreadSequence>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.messaging.v1.UnreadSequence";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "value", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnreadSequence {
+    return new UnreadSequence().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnreadSequence {
+    return new UnreadSequence().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnreadSequence {
+    return new UnreadSequence().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnreadSequence | PlainMessage<UnreadSequence> | undefined, b: UnreadSequence | PlainMessage<UnreadSequence> | undefined): boolean {
+    return proto3.util.equals(UnreadSequence, a, b);
+  }
+}
 
 /**
  * @generated from message flipcash.messaging.v1.MessageIdBatch

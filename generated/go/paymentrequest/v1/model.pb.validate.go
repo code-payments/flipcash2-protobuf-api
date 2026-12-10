@@ -485,6 +485,48 @@ func (m *PaymentRequestMetadata) validate(all bool) error {
 			}
 		}
 
+	case *PaymentRequestMetadata_Dm:
+		if v == nil {
+			err := PaymentRequestMetadataValidationError{
+				field:  "Kind",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+		oneofKindPresent = true
+
+		if all {
+			switch v := interface{}(m.GetDm()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PaymentRequestMetadataValidationError{
+						field:  "Dm",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PaymentRequestMetadataValidationError{
+						field:  "Dm",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetDm()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PaymentRequestMetadataValidationError{
+					field:  "Dm",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	default:
 		_ = v // ensures v is used
 	}
@@ -827,6 +869,204 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = GroupChatPaymentRequestValidationError{}
+
+// Validate checks the field values on DmPaymentRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *DmPaymentRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DmPaymentRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DmPaymentRequestMultiError, or nil if none found.
+func (m *DmPaymentRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DmPaymentRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.GetChatId() == nil {
+		err := DmPaymentRequestValidationError{
+			field:  "ChatId",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetChatId()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, DmPaymentRequestValidationError{
+					field:  "ChatId",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, DmPaymentRequestValidationError{
+					field:  "ChatId",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetChatId()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return DmPaymentRequestValidationError{
+				field:  "ChatId",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	oneofTypePresent := false
+	switch v := m.Type.(type) {
+	case *DmPaymentRequest_Collection:
+		if v == nil {
+			err := DmPaymentRequestValidationError{
+				field:  "Type",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+		oneofTypePresent = true
+
+		if all {
+			switch v := interface{}(m.GetCollection()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, DmPaymentRequestValidationError{
+						field:  "Collection",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, DmPaymentRequestValidationError{
+						field:  "Collection",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetCollection()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return DmPaymentRequestValidationError{
+					field:  "Collection",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	default:
+		_ = v // ensures v is used
+	}
+	if !oneofTypePresent {
+		err := DmPaymentRequestValidationError{
+			field:  "Type",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return DmPaymentRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// DmPaymentRequestMultiError is an error wrapping multiple validation errors
+// returned by DmPaymentRequest.ValidateAll() if the designated constraints
+// aren't met.
+type DmPaymentRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DmPaymentRequestMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DmPaymentRequestMultiError) AllErrors() []error { return m }
+
+// DmPaymentRequestValidationError is the validation error returned by
+// DmPaymentRequest.Validate if the designated constraints aren't met.
+type DmPaymentRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DmPaymentRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DmPaymentRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DmPaymentRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DmPaymentRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DmPaymentRequestValidationError) ErrorName() string { return "DmPaymentRequestValidationError" }
+
+// Error satisfies the builtin error interface
+func (e DmPaymentRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDmPaymentRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DmPaymentRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DmPaymentRequestValidationError{}
 
 // Validate checks the field values on Split with the rules defined in the
 // proto definition for this message. If any rules are violated, the first
@@ -1516,7 +1756,7 @@ func (m *EncryptedPaymentRequestText) validate(all bool) error {
 	if _, ok := _EncryptedPaymentRequestText_Scheme_InLookup[m.GetScheme()]; !ok {
 		err := EncryptedPaymentRequestTextValidationError{
 			field:  "Scheme",
-			reason: "value must be in list [CHAT_KEY_XCHACHA20POLY1305]",
+			reason: "value must be in list [CHAT_KEY_XCHACHA20POLY1305 X25519_XCHACHA20POLY1305]",
 		}
 		if !all {
 			return err
@@ -1629,6 +1869,7 @@ var _ interface {
 
 var _EncryptedPaymentRequestText_Scheme_InLookup = map[EncryptedPaymentRequestText_Scheme]struct{}{
 	1: {},
+	2: {},
 }
 
 // Validate checks the field values on Share with the rules defined in the

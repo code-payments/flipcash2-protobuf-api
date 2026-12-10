@@ -488,9 +488,13 @@ export class SendMessageRequest extends Message<SendMessageRequest> {
   content: Content[] = [];
 
   /**
-   * Client-generated idempotency token for this send. Used to dedup retried
-   * sends and to correlate the optimistic local echo with the server-assigned
-   * message returned in the response.
+   * Client-generated idempotency token for this send: a fresh random value
+   * for every new send, reused only to retry it. A retry is answered with
+   * the message the first send created, for as long as ClientMessageId
+   * describes, and an ID another sender's message in this chat carries is
+   * DENIED. The message carries the ID back (Message.client_message_id), so
+   * the client matches its optimistic local echo on any copy of the message,
+   * not only this response.
    *
    * @generated from field: flipcash.messaging.v1.ClientMessageId client_message_id = 3;
    */
@@ -588,6 +592,10 @@ export enum SendMessageResponse_Result {
   OK = 0,
 
   /**
+   * The send is refused: the caller may not send this content to the
+   * chat, or client_message_id is carried by a message someone else sent
+   * in it (see ClientMessageId).
+   *
    * @generated from enum value: DENIED = 1;
    */
   DENIED = 1,
@@ -1788,6 +1796,164 @@ proto3.util.setEnumType(AdvancePointerResponse_Result, "flipcash.messaging.v1.Ad
   { no: 0, name: "OK" },
   { no: 1, name: "DENIED" },
   { no: 2, name: "MESSAGE_NOT_FOUND" },
+]);
+
+/**
+ * @generated from message flipcash.messaging.v1.BatchAdvancePointerRequest
+ */
+export class BatchAdvancePointerRequest extends Message<BatchAdvancePointerRequest> {
+  /**
+   * The advances to make. Two may name the same chat, for its DELIVERED and
+   * READ pointers, or the same pointer, where the higher value wins.
+   *
+   * @generated from field: repeated flipcash.messaging.v1.BatchAdvancePointerRequest.Advance advances = 1;
+   */
+  advances: BatchAdvancePointerRequest_Advance[] = [];
+
+  /**
+   * @generated from field: flipcash.common.v1.Auth auth = 10;
+   */
+  auth?: Auth;
+
+  constructor(data?: PartialMessage<BatchAdvancePointerRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.messaging.v1.BatchAdvancePointerRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "advances", kind: "message", T: BatchAdvancePointerRequest_Advance, repeated: true },
+    { no: 10, name: "auth", kind: "message", T: Auth },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchAdvancePointerRequest {
+    return new BatchAdvancePointerRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchAdvancePointerRequest {
+    return new BatchAdvancePointerRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchAdvancePointerRequest {
+    return new BatchAdvancePointerRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchAdvancePointerRequest | PlainMessage<BatchAdvancePointerRequest> | undefined, b: BatchAdvancePointerRequest | PlainMessage<BatchAdvancePointerRequest> | undefined): boolean {
+    return proto3.util.equals(BatchAdvancePointerRequest, a, b);
+  }
+}
+
+/**
+ * One pointer advance, with AdvancePointerRequest's fields and rules.
+ *
+ * @generated from message flipcash.messaging.v1.BatchAdvancePointerRequest.Advance
+ */
+export class BatchAdvancePointerRequest_Advance extends Message<BatchAdvancePointerRequest_Advance> {
+  /**
+   * @generated from field: flipcash.common.v1.ChatId chat_id = 1;
+   */
+  chatId?: ChatId;
+
+  /**
+   * @generated from field: flipcash.messaging.v1.Pointer.Type pointer_type = 2;
+   */
+  pointerType = Pointer_Type.UNKNOWN;
+
+  /**
+   * @generated from field: flipcash.messaging.v1.MessageId new_value = 3;
+   */
+  newValue?: MessageId;
+
+  constructor(data?: PartialMessage<BatchAdvancePointerRequest_Advance>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.messaging.v1.BatchAdvancePointerRequest.Advance";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "chat_id", kind: "message", T: ChatId },
+    { no: 2, name: "pointer_type", kind: "enum", T: proto3.getEnumType(Pointer_Type) },
+    { no: 3, name: "new_value", kind: "message", T: MessageId },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchAdvancePointerRequest_Advance {
+    return new BatchAdvancePointerRequest_Advance().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchAdvancePointerRequest_Advance {
+    return new BatchAdvancePointerRequest_Advance().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchAdvancePointerRequest_Advance {
+    return new BatchAdvancePointerRequest_Advance().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchAdvancePointerRequest_Advance | PlainMessage<BatchAdvancePointerRequest_Advance> | undefined, b: BatchAdvancePointerRequest_Advance | PlainMessage<BatchAdvancePointerRequest_Advance> | undefined): boolean {
+    return proto3.util.equals(BatchAdvancePointerRequest_Advance, a, b);
+  }
+}
+
+/**
+ * @generated from message flipcash.messaging.v1.BatchAdvancePointerResponse
+ */
+export class BatchAdvancePointerResponse extends Message<BatchAdvancePointerResponse> {
+  /**
+   * @generated from field: flipcash.messaging.v1.BatchAdvancePointerResponse.Result result = 1;
+   */
+  result = BatchAdvancePointerResponse_Result.OK;
+
+  /**
+   * One result per requested advance, in request order: results[i] is what
+   * AdvancePointer would have answered for advances[i]. Set only when
+   * result == OK.
+   *
+   * @generated from field: repeated flipcash.messaging.v1.AdvancePointerResponse.Result results = 2;
+   */
+  results: AdvancePointerResponse_Result[] = [];
+
+  constructor(data?: PartialMessage<BatchAdvancePointerResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.messaging.v1.BatchAdvancePointerResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "result", kind: "enum", T: proto3.getEnumType(BatchAdvancePointerResponse_Result) },
+    { no: 2, name: "results", kind: "enum", T: proto3.getEnumType(AdvancePointerResponse_Result), repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchAdvancePointerResponse {
+    return new BatchAdvancePointerResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchAdvancePointerResponse {
+    return new BatchAdvancePointerResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchAdvancePointerResponse {
+    return new BatchAdvancePointerResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchAdvancePointerResponse | PlainMessage<BatchAdvancePointerResponse> | undefined, b: BatchAdvancePointerResponse | PlainMessage<BatchAdvancePointerResponse> | undefined): boolean {
+    return proto3.util.equals(BatchAdvancePointerResponse, a, b);
+  }
+}
+
+/**
+ * @generated from enum flipcash.messaging.v1.BatchAdvancePointerResponse.Result
+ */
+export enum BatchAdvancePointerResponse_Result {
+  /**
+   * @generated from enum value: OK = 0;
+   */
+  OK = 0,
+}
+// Retrieve enum metadata with: proto3.getEnumType(BatchAdvancePointerResponse_Result)
+proto3.util.setEnumType(BatchAdvancePointerResponse_Result, "flipcash.messaging.v1.BatchAdvancePointerResponse.Result", [
+  { no: 0, name: "OK" },
 ]);
 
 /**
