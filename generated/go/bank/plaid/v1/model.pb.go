@@ -102,9 +102,10 @@ const (
 	// setting up online access. Then they update the link (see
 	// StartBankUpdate).
 	BankLink_FIX_AT_BANK BankLink_NextAction = 3
-	// The link holds no account: the user shares none (they unticked
-	// every one, or Plaid reports no open account they share), or the
-	// accounts they shared were closed or access to them was withdrawn.
+	// The link holds no account: the accounts the user shared were
+	// closed, or access to them was withdrawn at the bank. It is not
+	// reached by unticking accounts, since Link does not let the user
+	// untick every one.
 	// The app offers both ways forward: the user picks an account at the
 	// bank with an update (see StartBankUpdate), or removes the bank
 	// (see RemoveBankLink). The action stays CHOOSE_ACCOUNT after an
@@ -243,6 +244,12 @@ func (x *BankLinkId) GetValue() []byte {
 // expired is repaired (renewing before the consent ends keeps them), even
 // while the account keeps its id.
 //
+// Nor does it mean that a payout set up for the account still works. A payout
+// is set up through the link's connection to the bank at the time, so when
+// the link is carried over to a new connection (see CompleteBankLink), it has
+// to be set up again, even for an account that keeps its id. Whatever uses
+// the accounts says whether a payout to one is set up, not this API.
+//
 // It is kept on a best-effort basis. Plaid's id for an account belongs to one
 // connection to the bank, and Plaid occasionally reassigns it; Plaid's
 // persistent account id, which survives a new connection, exists only at some
@@ -302,8 +309,9 @@ func (x *BankAccountId) GetValue() []byte {
 	return nil
 }
 
-// IdempotencyKey lets a client safely retry CompleteBankLink, even though the
-// public token Link returned can be used only once.
+// IdempotencyKey lets a client safely retry CompleteBankLink when it did not
+// get an answer. Without the same key, a public token an earlier request
+// already used is refused (see INVALID_PUBLIC_TOKEN).
 //
 // The server remembers, for each key from the same caller, the answer it
 // gave, whatever the result, or how far an attempt that failed part-way got,

@@ -303,11 +303,12 @@ export enum CompleteBankLinkResponse_Result {
 
   /**
    * The public token cannot be used: it has expired (Plaid's public
-   * tokens expire after 30 minutes) or has already been used. This
-   * call linked nothing. It is also the answer to a retry whose first
-   * attempt was answered OK with a link that has since been removed,
-   * and to a retry after the server has forgotten the key (see
-   * IdempotencyKey).
+   * tokens expire after 30 minutes), or a request with another key has
+   * already used it. This call linked nothing, and a link that other
+   * request made is not changed. It is also the answer to a retry
+   * whose first attempt was answered OK with a link that has since
+   * been removed, and to a retry after the server has forgotten the
+   * key (see IdempotencyKey).
    * On this result the client lists the links again, since the bank
    * may already be linked (see IdempotencyKey), before starting again
    * with StartBankLink.
@@ -317,13 +318,14 @@ export enum CompleteBankLinkResponse_Result {
   INVALID_PUBLIC_TOKEN = 3,
 
   /**
-   * None of the accounts the user shared can be linked: only checking
+   * None of the accounts the user shared can be linked. Only checking
    * and savings accounts held in US dollars at a bank in the United
-   * States can, and anything else is not held. Some banks show the
-   * user other accounts in their own sign-in screens whatever Flipcash
-   * asks for, for example a credit card. Nothing was linked: the new
-   * connection to the bank was disconnected at Plaid, and a link the
-   * caller already has at the bank is not carried over and is
+   * States can, and only when verified by the user signing in to the
+   * bank (see StartBankLink); anything else is not held. Some banks
+   * show the user other accounts in their own sign-in screens whatever
+   * Flipcash asks for, for example a credit card. Nothing was linked:
+   * the new connection to the bank was disconnected at Plaid, and a
+   * link the caller already has at the bank is not carried over and is
    * otherwise not changed by Flipcash, though at some banks linking
    * again may have broken it inside Link, so it may now need repair
    * (see CompleteBankLink). It uses no place under the limit on linked

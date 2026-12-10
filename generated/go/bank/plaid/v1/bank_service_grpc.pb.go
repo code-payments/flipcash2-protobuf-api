@@ -78,11 +78,12 @@ const (
 //     with what the user now shares, and returns the link.
 //
 // A single account is removed by unticking it in an update: the user then no
-// longer shares it with Flipcash at Plaid, and Flipcash removes it.
-// RemoveBankLink removes a whole bank. Besides RemoveBankLink, Flipcash
-// removes a link only when it is gone at Plaid (see below): a link at which
-// the user shares no account any more is kept, with no accounts (see
-// CompleteBankUpdate).
+// longer shares it with Flipcash at Plaid, and Flipcash removes it. Link
+// does not let the user untick every account at a bank, so the last one is
+// removed with its bank. RemoveBankLink removes a whole bank. Besides
+// RemoveBankLink, Flipcash removes a link only when it is gone at Plaid (see
+// below): a link at which the user shares no account any more is kept, with
+// no accounts (see CompleteBankUpdate).
 //
 // A link is gone at Plaid when Plaid reports that it no longer exists there,
 // and only then. A user withdrawing access to a link at their bank does not
@@ -148,11 +149,14 @@ type BankClient interface {
 	//     picks one or more of them. A bank's own sign-in screen may still
 	//     show the user other accounts, but only checking and savings accounts
 	//     are linked;
-	//   - accounts are verified instantly within Link, usually by the user
-	//     signing in to their bank (at some banks also entering their account
-	//     and routing numbers for Plaid to match), and never by small test
-	//     deposits. A completed link is usable at once: there is no pending
-	//     state.
+	//   - accounts are verified within Link by the user signing in to their
+	//     bank (at some banks also entering their account and routing numbers
+	//     for Plaid to match), never by small test deposits or by checking
+	//     numbers the user typed against a database. So a link has no pending
+	//     state: it is complete once CompleteBankLink returns it. That does
+	//     not mean a payout to its accounts can be made: whatever uses the
+	//     accounts decides that, and may refuse one (see
+	//     BankLink.next_action).
 	//
 	// Linking a new bank requires the caller to be verified (see Bank). It
 	// is checked here so that the user does not go through Link for nothing.
@@ -223,7 +227,8 @@ type BankClient interface {
 	// against the idempotency key (see IdempotencyKey).
 	//
 	// Only checking and savings accounts held in US dollars at a bank in the
-	// United States can be linked; any other account the user shared is not
+	// United States, and verified by the user signing in to the bank (see
+	// StartBankLink), can be linked; any other account the user shared is not
 	// held. When none of the accounts the user shared can be linked, nothing
 	// is linked and the answer is NO_ELIGIBLE_ACCOUNTS: the new connection is
 	// disconnected at Plaid, and a link the caller already has at that bank
@@ -313,8 +318,8 @@ type BankClient interface {
 	// CHOOSE_ACCOUNT, adds a second account at a bank already linked, and
 	// removes a single account: an account the user unticks is no longer
 	// shared with Flipcash at Plaid, and Flipcash removes it (see
-	// CompleteBankUpdate). If the user unticks every account, the link is
-	// kept with no accounts. To remove a whole bank, a client uses
+	// CompleteBankUpdate). Link does not let the user untick every account:
+	// to stop sharing them all, the user removes the bank, with
 	// RemoveBankLink. A link's next_action says when to ask the user to
 	// renew or repair it.
 	//
@@ -351,11 +356,12 @@ type BankClient interface {
 	// and linked_at when Flipcash can match them by Plaid's ids; one it
 	// cannot match is treated as removed and added anew (see BankAccountId).
 	//
-	// When the user shares no account at the bank any more, the link is
-	// kept, and returned with no accounts, as ListBankLinks lists it; its
-	// next action says what the user does next (see
-	// BankLink.NextAction.CHOOSE_ACCOUNT). Flipcash never removes a link for
-	// having no accounts: the user may share one again later.
+	// When the user shares no account at the bank any more, for example
+	// because the ones they shared were closed, the link is kept, and
+	// returned with no accounts, as ListBankLinks lists it; its next action
+	// says what the user does next (see BankLink.NextAction.CHOOSE_ACCOUNT).
+	// Flipcash never removes a link for having no accounts: the user may
+	// share one again later.
 	//
 	// When the link turns out to be gone at Plaid, it is removed (see Bank)
 	// and the answer is NOT_FOUND. When the link's accounts cannot be read
@@ -515,11 +521,12 @@ func (c *bankClient) RemoveBankLink(ctx context.Context, in *RemoveBankLinkReque
 //     with what the user now shares, and returns the link.
 //
 // A single account is removed by unticking it in an update: the user then no
-// longer shares it with Flipcash at Plaid, and Flipcash removes it.
-// RemoveBankLink removes a whole bank. Besides RemoveBankLink, Flipcash
-// removes a link only when it is gone at Plaid (see below): a link at which
-// the user shares no account any more is kept, with no accounts (see
-// CompleteBankUpdate).
+// longer shares it with Flipcash at Plaid, and Flipcash removes it. Link
+// does not let the user untick every account at a bank, so the last one is
+// removed with its bank. RemoveBankLink removes a whole bank. Besides
+// RemoveBankLink, Flipcash removes a link only when it is gone at Plaid (see
+// below): a link at which the user shares no account any more is kept, with
+// no accounts (see CompleteBankUpdate).
 //
 // A link is gone at Plaid when Plaid reports that it no longer exists there,
 // and only then. A user withdrawing access to a link at their bank does not
@@ -585,11 +592,14 @@ type BankServer interface {
 	//     picks one or more of them. A bank's own sign-in screen may still
 	//     show the user other accounts, but only checking and savings accounts
 	//     are linked;
-	//   - accounts are verified instantly within Link, usually by the user
-	//     signing in to their bank (at some banks also entering their account
-	//     and routing numbers for Plaid to match), and never by small test
-	//     deposits. A completed link is usable at once: there is no pending
-	//     state.
+	//   - accounts are verified within Link by the user signing in to their
+	//     bank (at some banks also entering their account and routing numbers
+	//     for Plaid to match), never by small test deposits or by checking
+	//     numbers the user typed against a database. So a link has no pending
+	//     state: it is complete once CompleteBankLink returns it. That does
+	//     not mean a payout to its accounts can be made: whatever uses the
+	//     accounts decides that, and may refuse one (see
+	//     BankLink.next_action).
 	//
 	// Linking a new bank requires the caller to be verified (see Bank). It
 	// is checked here so that the user does not go through Link for nothing.
@@ -660,7 +670,8 @@ type BankServer interface {
 	// against the idempotency key (see IdempotencyKey).
 	//
 	// Only checking and savings accounts held in US dollars at a bank in the
-	// United States can be linked; any other account the user shared is not
+	// United States, and verified by the user signing in to the bank (see
+	// StartBankLink), can be linked; any other account the user shared is not
 	// held. When none of the accounts the user shared can be linked, nothing
 	// is linked and the answer is NO_ELIGIBLE_ACCOUNTS: the new connection is
 	// disconnected at Plaid, and a link the caller already has at that bank
@@ -750,8 +761,8 @@ type BankServer interface {
 	// CHOOSE_ACCOUNT, adds a second account at a bank already linked, and
 	// removes a single account: an account the user unticks is no longer
 	// shared with Flipcash at Plaid, and Flipcash removes it (see
-	// CompleteBankUpdate). If the user unticks every account, the link is
-	// kept with no accounts. To remove a whole bank, a client uses
+	// CompleteBankUpdate). Link does not let the user untick every account:
+	// to stop sharing them all, the user removes the bank, with
 	// RemoveBankLink. A link's next_action says when to ask the user to
 	// renew or repair it.
 	//
@@ -788,11 +799,12 @@ type BankServer interface {
 	// and linked_at when Flipcash can match them by Plaid's ids; one it
 	// cannot match is treated as removed and added anew (see BankAccountId).
 	//
-	// When the user shares no account at the bank any more, the link is
-	// kept, and returned with no accounts, as ListBankLinks lists it; its
-	// next action says what the user does next (see
-	// BankLink.NextAction.CHOOSE_ACCOUNT). Flipcash never removes a link for
-	// having no accounts: the user may share one again later.
+	// When the user shares no account at the bank any more, for example
+	// because the ones they shared were closed, the link is kept, and
+	// returned with no accounts, as ListBankLinks lists it; its next action
+	// says what the user does next (see BankLink.NextAction.CHOOSE_ACCOUNT).
+	// Flipcash never removes a link for having no accounts: the user may
+	// share one again later.
 	//
 	// When the link turns out to be gone at Plaid, it is removed (see Bank)
 	// and the answer is NOT_FOUND. When the link's accounts cannot be read
