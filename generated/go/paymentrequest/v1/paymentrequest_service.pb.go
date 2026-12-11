@@ -33,7 +33,9 @@ const (
 	// exist.
 	CreatePaymentRequestResponse_DENIED CreatePaymentRequestResponse_Result = 1
 	// The chat does not fit the kind: the `group_chat` kind names a DM,
-	// or the `dm` kind names a group.
+	// or the `dm` kind names a group. Or the request is a split and the
+	// chat is a group that is not private, where splits are refused for
+	// now (a collection is taken there).
 	CreatePaymentRequestResponse_CHAT_NOT_SUPPORTED CreatePaymentRequestResponse_Result = 2
 	// The text is encrypted and the chat is a group that is not private,
 	// or the text is encrypted under a scheme the chat does not take: a

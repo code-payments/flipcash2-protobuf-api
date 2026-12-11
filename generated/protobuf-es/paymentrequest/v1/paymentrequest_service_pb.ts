@@ -165,7 +165,9 @@ export enum CreatePaymentRequestResponse_Result {
 
   /**
    * The chat does not fit the kind: the `group_chat` kind names a DM,
-   * or the `dm` kind names a group.
+   * or the `dm` kind names a group. Or the request is a split and the
+   * chat is a group that is not private, where splits are refused for
+   * now (a collection is taken there).
    *
    * @generated from enum value: CHAT_NOT_SUPPORTED = 2;
    */
