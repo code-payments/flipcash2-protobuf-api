@@ -257,9 +257,9 @@ type BankClient interface {
 	// linked_at, its connection to the bank is replaced by the new one, its
 	// accounts become the ones the user just shared, and the old connection
 	// is disconnected at Plaid. The answer is OK, with that link. This is
-	// how a bank already linked is always handled when such an account is
-	// shared, whatever the existing link's next action, including a link
-	// gone at Plaid that Flipcash has not noticed yet. At some banks, linking
+	// how a bank already linked is handled when such an account is shared,
+	// whatever the existing link's next action, including a link gone at
+	// Plaid that Flipcash has not noticed yet. At some banks, linking
 	// the same bank again breaks the existing link inside Link, before
 	// Flipcash sees anything, so the new connection is the one that works.
 	// The carried-over link's accounts are matched to the ones it held only by
@@ -269,6 +269,13 @@ type BankClient interface {
 	// Linking a bank again therefore replaces that link's accounts with the
 	// ones the user just picked. To add an account at a bank already linked,
 	// a client uses StartBankUpdate instead (see StartBankLink).
+	//
+	// The one exception is a request that is too late: one that failed
+	// part-way and is retried after the user has linked the same bank again
+	// in another Link session. The link then already runs on the newer
+	// connection, which is kept, with the accounts the user picked last. The
+	// late request is answered INVALID_PUBLIC_TOKEN, its own connection is
+	// disconnected at Plaid, and the link is not changed.
 	//
 	// The limit on linked banks and the one link per bank, as Plaid
 	// identifies banks, are checked atomically with storing the link,
@@ -717,9 +724,9 @@ type BankServer interface {
 	// linked_at, its connection to the bank is replaced by the new one, its
 	// accounts become the ones the user just shared, and the old connection
 	// is disconnected at Plaid. The answer is OK, with that link. This is
-	// how a bank already linked is always handled when such an account is
-	// shared, whatever the existing link's next action, including a link
-	// gone at Plaid that Flipcash has not noticed yet. At some banks, linking
+	// how a bank already linked is handled when such an account is shared,
+	// whatever the existing link's next action, including a link gone at
+	// Plaid that Flipcash has not noticed yet. At some banks, linking
 	// the same bank again breaks the existing link inside Link, before
 	// Flipcash sees anything, so the new connection is the one that works.
 	// The carried-over link's accounts are matched to the ones it held only by
@@ -729,6 +736,13 @@ type BankServer interface {
 	// Linking a bank again therefore replaces that link's accounts with the
 	// ones the user just picked. To add an account at a bank already linked,
 	// a client uses StartBankUpdate instead (see StartBankLink).
+	//
+	// The one exception is a request that is too late: one that failed
+	// part-way and is retried after the user has linked the same bank again
+	// in another Link session. The link then already runs on the newer
+	// connection, which is kept, with the accounts the user picked last. The
+	// late request is answered INVALID_PUBLIC_TOKEN, its own connection is
+	// disconnected at Plaid, and the link is not changed.
 	//
 	// The limit on linked banks and the one link per bank, as Plaid
 	// identifies banks, are checked atomically with storing the link,

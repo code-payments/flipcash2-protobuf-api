@@ -166,7 +166,8 @@ export class BankAccountId extends Message<BankAccountId> {
  * not fail because the public token was already used. How late a retry can
  * still do that depends on where the attempt stopped. Once Plaid has given
  * the server access to the new connection, any retry while the key is
- * remembered can finish it. Until then only the public token gives that
+ * remembered can finish it, unless the user has linked the same bank again
+ * since (see CompleteBankLink). Until then only the public token gives that
  * access, and Plaid accepts it for 30 minutes after Link completed: a later
  * retry is answered INVALID_PUBLIC_TOKEN, and nothing was linked.
  *

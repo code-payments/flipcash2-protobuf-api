@@ -117,12 +117,15 @@ const (
 	CompleteBankLinkResponse_LIMIT_REACHED CompleteBankLinkResponse_Result = 2
 	// The public token cannot be used: it has expired (Plaid's public
 	// tokens expire after 30 minutes), a request with another key has
-	// already used it, or it came from an update of a bank already
-	// linked (see CompleteBankLink). This call linked nothing, and the
-	// link that other request made, or that was updated, is not changed.
+	// already used it, it came from an update of a bank already linked,
+	// or the user has linked the same bank again since (see
+	// CompleteBankLink). This call linked nothing, and the link that
+	// other request made, or that was updated, is not changed.
 	// It is also the answer to a retry whose first attempt was answered
-	// OK with a link that has since been removed, and to a retry after
-	// the server has forgotten the key (see IdempotencyKey).
+	// OK with a link that has since been removed, to a retry after the
+	// server has forgotten the key (see IdempotencyKey), and when the new
+	// connection ended or stopped working before it could be linked,
+	// since only a link can be repaired.
 	// On this result the client lists the links again, since the bank
 	// may already be linked (see IdempotencyKey), before starting again
 	// with StartBankLink.
