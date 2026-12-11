@@ -193,15 +193,17 @@ type BankClient interface {
 	// that could not complete: CompleteBankLink is what enforces the limit.
 	//
 	// A user may also link banks only a server-set number of times in a
-	// recent period. Every completed link counts, including one carried over
-	// to a bank already linked (see CompleteBankLink) and one since removed,
-	// so removing a link does not make room for another here. So does an
-	// attempt answered NO_ELIGIBLE_ACCOUNTS, though nothing was linked. A
-	// caller who has linked banks that many times gets RATE_LIMITED and no
-	// token; the client tells the user to try again later, for example
-	// tomorrow. Only StartBankLink checks this: a link completed with a link
-	// token already issued is not refused for it, and StartBankUpdate, which
-	// makes no new connection to the bank, is not affected.
+	// recent period. Every new connection to a bank that CompleteBankLink
+	// gets from a public token counts, whatever comes of it: one a link was
+	// made with, or an existing link was carried over to (see
+	// CompleteBankLink), and one it was refused with, for example with
+	// NO_ELIGIBLE_ACCOUNTS. Removing a link does not make room for another
+	// here. A caller who has linked banks that many times gets RATE_LIMITED
+	// and no token; the client tells the user to try again later, for
+	// example tomorrow. As for the limit on linked banks, the check here only
+	// spares the user a Link session: CompleteBankLink checks again before it
+	// uses the public token. StartBankUpdate, which makes no new connection
+	// to the bank, is not affected.
 	//
 	// A link token is short-lived. A client gets a new one each time it
 	// opens Link and does not keep one for later. When Link closes with the
@@ -237,6 +239,13 @@ type BankClient interface {
 	// covers a caller whose verification changed after StartBankLink, and a
 	// client that skipped StartBankLink. Like any answer, it is remembered
 	// against the idempotency key (see IdempotencyKey).
+	//
+	// Next, and also before the public token is used, a caller who has by now
+	// linked banks as often as allowed (see StartBankLink) gets RATE_LIMITED.
+	// That takes other links completed after this link's token was issued.
+	// Nothing is linked, as for KYC_REQUIRED. A retry that resumes an attempt
+	// whose connection the server has recorded is not refused for it: that
+	// connection has been counted.
 	//
 	// Only checking and savings accounts held in US dollars at a bank in the
 	// United States, and verified by the user signing in to the bank (see
@@ -660,15 +669,17 @@ type BankServer interface {
 	// that could not complete: CompleteBankLink is what enforces the limit.
 	//
 	// A user may also link banks only a server-set number of times in a
-	// recent period. Every completed link counts, including one carried over
-	// to a bank already linked (see CompleteBankLink) and one since removed,
-	// so removing a link does not make room for another here. So does an
-	// attempt answered NO_ELIGIBLE_ACCOUNTS, though nothing was linked. A
-	// caller who has linked banks that many times gets RATE_LIMITED and no
-	// token; the client tells the user to try again later, for example
-	// tomorrow. Only StartBankLink checks this: a link completed with a link
-	// token already issued is not refused for it, and StartBankUpdate, which
-	// makes no new connection to the bank, is not affected.
+	// recent period. Every new connection to a bank that CompleteBankLink
+	// gets from a public token counts, whatever comes of it: one a link was
+	// made with, or an existing link was carried over to (see
+	// CompleteBankLink), and one it was refused with, for example with
+	// NO_ELIGIBLE_ACCOUNTS. Removing a link does not make room for another
+	// here. A caller who has linked banks that many times gets RATE_LIMITED
+	// and no token; the client tells the user to try again later, for
+	// example tomorrow. As for the limit on linked banks, the check here only
+	// spares the user a Link session: CompleteBankLink checks again before it
+	// uses the public token. StartBankUpdate, which makes no new connection
+	// to the bank, is not affected.
 	//
 	// A link token is short-lived. A client gets a new one each time it
 	// opens Link and does not keep one for later. When Link closes with the
@@ -704,6 +715,13 @@ type BankServer interface {
 	// covers a caller whose verification changed after StartBankLink, and a
 	// client that skipped StartBankLink. Like any answer, it is remembered
 	// against the idempotency key (see IdempotencyKey).
+	//
+	// Next, and also before the public token is used, a caller who has by now
+	// linked banks as often as allowed (see StartBankLink) gets RATE_LIMITED.
+	// That takes other links completed after this link's token was issued.
+	// Nothing is linked, as for KYC_REQUIRED. A retry that resumes an attempt
+	// whose connection the server has recorded is not refused for it: that
+	// connection has been counted.
 	//
 	// Only checking and savings accounts held in US dollars at a bank in the
 	// United States, and verified by the user signing in to the bank (see

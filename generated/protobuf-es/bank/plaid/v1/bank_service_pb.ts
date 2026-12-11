@@ -132,11 +132,10 @@ export enum StartBankLinkResponse_Result {
 
   /**
    * The caller has linked banks too many times recently, counting
-   * every completed link, including those carried over to a bank
-   * already linked and those since removed, and every attempt
-   * answered NO_ELIGIBLE_ACCOUNTS (see StartBankLink).
-   * Nothing was started. The client tells the user to try again
-   * later, for example tomorrow.
+   * every new connection to a bank, whether or not a link was made
+   * with it or is still there (see StartBankLink). Nothing was
+   * started. The client tells the user to try again later, for example
+   * tomorrow.
    *
    * @generated from enum value: RATE_LIMITED = 3;
    */
@@ -335,10 +334,10 @@ export enum CompleteBankLinkResponse_Result {
    * otherwise not changed by Flipcash, though at some banks linking
    * again may have broken it inside Link, so it may now need repair
    * (see CompleteBankLink). It uses no place under the limit on linked
-   * banks, but counts toward the cap on how often banks are linked
-   * (RATE_LIMITED, see StartBankLink), since a connection to the bank
-   * was made. The client tells the user to link a checking or savings
-   * account in US dollars, and starts again with StartBankLink.
+   * banks, but counts toward the cap on how often banks are linked, as
+   * every new connection does (see StartBankLink). The client tells the
+   * user to link a checking or savings account in US dollars, and
+   * starts again with StartBankLink.
    *
    * @generated from enum value: NO_ELIGIBLE_ACCOUNTS = 4;
    */
@@ -357,6 +356,23 @@ export enum CompleteBankLinkResponse_Result {
    * @generated from enum value: KYC_REQUIRED = 5;
    */
   KYC_REQUIRED = 5,
+
+  /**
+   * The caller has linked banks too many times recently, as for
+   * StartBankLink's RATE_LIMITED. Since StartBankLink refuses such a
+   * caller, it comes only when other links, completed after this
+   * link's token was issued, used up what was left. It is checked
+   * before the public token is used: nothing was linked, and Flipcash
+   * keeps and uses nothing from Link. A link the caller already has at
+   * the bank, if any, may need repair (see CompleteBankLink). It is
+   * remembered against the idempotency key like any other answer (see
+   * IdempotencyKey).
+   * The client tells the user to try again later, for example tomorrow,
+   * and then starts again with StartBankLink.
+   *
+   * @generated from enum value: RATE_LIMITED = 6;
+   */
+  RATE_LIMITED = 6,
 }
 // Retrieve enum metadata with: proto3.getEnumType(CompleteBankLinkResponse_Result)
 proto3.util.setEnumType(CompleteBankLinkResponse_Result, "flipcash.bank.plaid.v1.CompleteBankLinkResponse.Result", [
@@ -366,6 +382,7 @@ proto3.util.setEnumType(CompleteBankLinkResponse_Result, "flipcash.bank.plaid.v1
   { no: 3, name: "INVALID_PUBLIC_TOKEN" },
   { no: 4, name: "NO_ELIGIBLE_ACCOUNTS" },
   { no: 5, name: "KYC_REQUIRED" },
+  { no: 6, name: "RATE_LIMITED" },
 ]);
 
 /**
