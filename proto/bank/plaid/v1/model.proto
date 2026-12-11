@@ -74,12 +74,12 @@ message BankAccountId {
 // example after the server had used the public token), has no answer to
 // remember. A retry with the same key resumes it where it stopped, so it does
 // not fail because the public token was already used. How late a retry can
-// still do that depends on where the attempt stopped. Once Plaid has given
-// the server access to the new connection, any retry while the key is
+// still do that depends on where the attempt stopped. Once the server has
+// recorded the connection Plaid gave it, any retry while the key is
 // remembered can finish it, unless the user has linked the same bank again
-// since (see CompleteBankLink). Until then only the public token gives that
-// access, and Plaid accepts it for 30 minutes after Link completed: a later
-// retry is answered INVALID_PUBLIC_TOKEN, and nothing was linked.
+// since (see CompleteBankLink). Until then only the public token leads to
+// that connection, and Plaid accepts it for 30 minutes after Link completed:
+// a later retry is answered INVALID_PUBLIC_TOKEN, and nothing was linked.
 //
 // The client stores the key and the public token durably before it first
 // calls CompleteBankLink. It retries with the same key when the call fails
@@ -92,10 +92,10 @@ message BankAccountId {
 // the client stops retrying then, and on that result lists the links again,
 // since the bank may already be linked. When the server forgets the key of
 // an attempt left unfinished, it keeps nothing from it, and disconnects that
-// attempt's connection at Plaid if it was given access to it, so such a
-// retry's INVALID_PUBLIC_TOKEN and the list agree that the attempt linked
-// nothing. A connection it was never given access to in those 30 minutes it
-// cannot disconnect: Flipcash holds nothing from it and cannot use it.
+// attempt's connection at Plaid if it had recorded it, so such a retry's
+// INVALID_PUBLIC_TOKEN and the list agree that the attempt linked nothing. A
+// connection it did not get to record in those 30 minutes it cannot
+// disconnect: Flipcash holds nothing from it and cannot use it.
 //
 // The key is owned by the client and is typically a randomly generated UUID,
 // a new one for each time Link completes. It is never exposed as the link's
