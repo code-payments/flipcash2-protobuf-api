@@ -163,20 +163,28 @@ export class BankAccountId extends Message<BankAccountId> {
  * An attempt that failed part-way, with an error instead of a result (for
  * example after the server had used the public token), has no answer to
  * remember. A retry with the same key resumes it where it stopped, so it does
- * not fail because the public token was already used.
+ * not fail because the public token was already used. How late a retry can
+ * still do that depends on where the attempt stopped. Once Plaid has given
+ * the server access to the new connection, any retry while the key is
+ * remembered can finish it. Until then only the public token gives that
+ * access, and Plaid accepts it for 30 minutes after Link completed: a later
+ * retry is answered INVALID_PUBLIC_TOKEN, and nothing was linked.
  *
  * The client stores the key and the public token durably before it first
- * calls CompleteBankLink. It retries with the same key, including on the
- * app's next launch, when the call fails with a gRPC error or no answer
- * arrives, and stops once it gets any result. Otherwise a link made by an
- * attempt that failed part-way may be left unfinished. A retry after the
- * server has forgotten the key is answered INVALID_PUBLIC_TOKEN, since the
- * public token has long expired by then, even if the first attempt linked
- * the bank. So the client stops retrying then, and on that result lists the
- * links again, since the bank may already be linked. When the server forgets
- * the key of an attempt left unfinished, it disconnects that attempt's
- * connection at Plaid and keeps nothing from it, so such a retry's
- * INVALID_PUBLIC_TOKEN and the list agree that the attempt linked nothing.
+ * calls CompleteBankLink. It retries with the same key when the call fails
+ * with a gRPC error or no answer arrives, soon rather than only on the app's
+ * next launch, because of those 30 minutes, but on the next launch too. It
+ * stops once it gets any result. Otherwise a link made by an attempt that
+ * failed part-way may be left unfinished. A retry after the server has
+ * forgotten the key is answered INVALID_PUBLIC_TOKEN, since the public token
+ * has long expired by then, even if the first attempt linked the bank. So
+ * the client stops retrying then, and on that result lists the links again,
+ * since the bank may already be linked. When the server forgets the key of
+ * an attempt left unfinished, it keeps nothing from it, and disconnects that
+ * attempt's connection at Plaid if it was given access to it, so such a
+ * retry's INVALID_PUBLIC_TOKEN and the list agree that the attempt linked
+ * nothing. A connection it was never given access to in those 30 minutes it
+ * cannot disconnect: Flipcash holds nothing from it and cannot use it.
  *
  * The key is owned by the client and is typically a randomly generated UUID,
  * a new one for each time Link completes. It is never exposed as the link's
@@ -305,16 +313,22 @@ export class BankLink extends Message<BankLink> {
    * at their bank, Flipcash removes that account, as if the user had
    * unticked it in an update; not every bank reports this.
    *
+   * Link closing with the error INVALID_LINK_TOKEN is not an update that
+   * failed: the link token had expired, or took too many failed sign-ins.
+   * The client gets a new one with StartBankUpdate and opens Link again.
+   *
    * When an update for RECONNECT, FIX_AT_BANK or CHOOSE_ACCOUNT fails in
-   * Link, because Link cannot open for it or keeps failing, the user links
-   * the bank again with StartBankLink, which carries the link over (it
-   * keeps its id; see CompleteBankLink). A user at the limit on linked
-   * banks, whom StartBankLink answers LIMIT_REACHED, removes the bank
-   * first (see RemoveBankLink) and then links it again. Either way,
-   * linking again counts toward the cap on how often banks are linked
-   * (RATE_LIMITED, see StartBankLink), as any link does. When an update
-   * for RENEW fails, the link still works and is left as it is: the user
-   * may try again later.
+   * Link, because Link cannot open for it or keeps failing, each time with
+   * a new link token, the client first lists the links again, since what
+   * the link needs may have changed. If its next action is still one of
+   * those three, the user links the bank again with StartBankLink, which
+   * carries the link over (it keeps its id; see CompleteBankLink). A user
+   * at the limit on linked banks, whom StartBankLink answers LIMIT_REACHED,
+   * removes the bank first (see RemoveBankLink) and then links it again.
+   * Either way, linking again counts toward the cap on how often banks are
+   * linked (RATE_LIMITED, see StartBankLink), as any link does. When an
+   * update for RENEW fails, the link still works and is left as it is: the
+   * user may try again later.
    *
    * @generated from field: flipcash.bank.plaid.v1.BankLink.NextAction next_action = 6;
    */

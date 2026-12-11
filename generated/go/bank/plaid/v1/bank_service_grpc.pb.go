@@ -51,9 +51,9 @@ const (
 // To link a bank:
 //
 //  1. StartBankLink returns a link token.
-//  2. The app opens Plaid Link with it. The user picks their bank, usually
-//     signs in to it (and, at some banks, also enters their account
-//     details), and picks one or more accounts.
+//  2. The app opens Plaid Link with it. The user picks their bank, signs in
+//     to it, or uses a bank they saved with Plaid earlier, and picks one or
+//     more accounts.
 //  3. CompleteBankLink completes the link with what Link returned and
 //     returns it.
 //  4. ListBankLinks lists the user's links, each with its next action and
@@ -150,13 +150,15 @@ type BankClient interface {
 	//     show the user other accounts, but only checking and savings accounts
 	//     are linked;
 	//   - accounts are verified within Link by the user signing in to their
-	//     bank (at some banks also entering their account and routing numbers
-	//     for Plaid to match), never by small test deposits or by checking
-	//     numbers the user typed against a database. So a link has no pending
-	//     state: it is complete once CompleteBankLink returns it. That does
-	//     not mean a payout to its accounts can be made: whatever uses the
-	//     accounts decides that, and may refuse one (see
-	//     BankLink.next_action).
+	//     bank, then or when they saved the bank with Plaid, never by account
+	//     and routing numbers the user types or by small test deposits. So a
+	//     link has no pending state: it is complete once CompleteBankLink
+	//     returns it. That does not mean a payout to its accounts can be
+	//     made: whatever uses the accounts decides that, and may refuse one
+	//     (see BankLink.next_action);
+	//   - a bank whose accounts Plaid cannot verify that way, mostly smaller
+	//     ones, cannot be linked: Link tells the user it is not supported and
+	//     has them pick another.
 	//
 	// Linking a new bank requires the caller to be verified (see Bank). It
 	// is checked here so that the user does not go through Link for nothing.
@@ -202,10 +204,20 @@ type BankClient interface {
 	// makes no new connection to the bank, is not affected.
 	//
 	// A link token is short-lived. A client gets a new one each time it
-	// opens Link and does not keep one for later.
+	// opens Link and does not keep one for later. When Link closes with the
+	// error INVALID_LINK_TOKEN, the token had expired, or took too many
+	// failed sign-ins: the client gets a new one and opens Link again.
 	StartBankLink(ctx context.Context, in *StartBankLinkRequest, opts ...grpc.CallOption) (*StartBankLinkResponse, error)
 	// CompleteBankLink links the bank the user picked in Link, with the
 	// accounts they picked, and returns the link.
+	//
+	// It is only for Link opened with StartBankLink's token. Link returns a
+	// public token after an update too, which stands for the connection the
+	// link already has, not a new one; a client does not send it here, and
+	// calls CompleteBankUpdate instead. Apart from a retry with the same
+	// idempotency key, the public token of a connection Flipcash already
+	// holds, whoever sends it, is answered INVALID_PUBLIC_TOKEN, and that
+	// connection and its link are not changed.
 	//
 	// The client sends the public token from Link's onSuccess callback. The
 	// server uses it and reads the bank and the accounts the user shared from
@@ -331,16 +343,21 @@ type BankClient interface {
 	// with StartBankLink, which carries the link over (it keeps its id; see
 	// CompleteBankLink). A user at the limit on linked banks, whom
 	// StartBankLink answers LIMIT_REACHED, removes the bank first (see
-	// RemoveBankLink) and then links it again. When Link finishes with
-	// onSuccess, the client calls CompleteBankUpdate.
+	// RemoveBankLink) and then links it again. A failure that says nothing
+	// about the link, for example because Plaid could not be reached, fails
+	// the call with an error instead, and the client tries again later.
+	//
+	// When Link finishes with onSuccess, the client calls CompleteBankUpdate.
 	// Link tokens are as for StartBankLink: short-lived, a new one each time
 	// Link opens.
 	StartBankUpdate(ctx context.Context, in *StartBankUpdateRequest, opts ...grpc.CallOption) (*StartBankUpdateResponse, error)
 	// CompleteBankUpdate brings Flipcash's accounts for a link in line with
 	// the ones the user shares at Plaid, after Link finishes in update mode,
-	// and returns the link. Nothing from Link is sent. It always reads the
-	// link from Plaid at once, however recently Flipcash last read it (see
-	// ListBankLinks), so that the change shows immediately.
+	// and returns the link. Nothing from Link is sent: the public token Link
+	// returns after an update is not needed, and is not for CompleteBankLink
+	// either (see there). It always reads the link from Plaid at once,
+	// however recently Flipcash last read it (see ListBankLinks), so that the
+	// change shows immediately.
 	//
 	// A client calls it only after Link finishes in update mode with
 	// onSuccess, never after Link exits otherwise. A call also clears a
@@ -494,9 +511,9 @@ func (c *bankClient) RemoveBankLink(ctx context.Context, in *RemoveBankLinkReque
 // To link a bank:
 //
 //  1. StartBankLink returns a link token.
-//  2. The app opens Plaid Link with it. The user picks their bank, usually
-//     signs in to it (and, at some banks, also enters their account
-//     details), and picks one or more accounts.
+//  2. The app opens Plaid Link with it. The user picks their bank, signs in
+//     to it, or uses a bank they saved with Plaid earlier, and picks one or
+//     more accounts.
 //  3. CompleteBankLink completes the link with what Link returned and
 //     returns it.
 //  4. ListBankLinks lists the user's links, each with its next action and
@@ -593,13 +610,15 @@ type BankServer interface {
 	//     show the user other accounts, but only checking and savings accounts
 	//     are linked;
 	//   - accounts are verified within Link by the user signing in to their
-	//     bank (at some banks also entering their account and routing numbers
-	//     for Plaid to match), never by small test deposits or by checking
-	//     numbers the user typed against a database. So a link has no pending
-	//     state: it is complete once CompleteBankLink returns it. That does
-	//     not mean a payout to its accounts can be made: whatever uses the
-	//     accounts decides that, and may refuse one (see
-	//     BankLink.next_action).
+	//     bank, then or when they saved the bank with Plaid, never by account
+	//     and routing numbers the user types or by small test deposits. So a
+	//     link has no pending state: it is complete once CompleteBankLink
+	//     returns it. That does not mean a payout to its accounts can be
+	//     made: whatever uses the accounts decides that, and may refuse one
+	//     (see BankLink.next_action);
+	//   - a bank whose accounts Plaid cannot verify that way, mostly smaller
+	//     ones, cannot be linked: Link tells the user it is not supported and
+	//     has them pick another.
 	//
 	// Linking a new bank requires the caller to be verified (see Bank). It
 	// is checked here so that the user does not go through Link for nothing.
@@ -645,10 +664,20 @@ type BankServer interface {
 	// makes no new connection to the bank, is not affected.
 	//
 	// A link token is short-lived. A client gets a new one each time it
-	// opens Link and does not keep one for later.
+	// opens Link and does not keep one for later. When Link closes with the
+	// error INVALID_LINK_TOKEN, the token had expired, or took too many
+	// failed sign-ins: the client gets a new one and opens Link again.
 	StartBankLink(context.Context, *StartBankLinkRequest) (*StartBankLinkResponse, error)
 	// CompleteBankLink links the bank the user picked in Link, with the
 	// accounts they picked, and returns the link.
+	//
+	// It is only for Link opened with StartBankLink's token. Link returns a
+	// public token after an update too, which stands for the connection the
+	// link already has, not a new one; a client does not send it here, and
+	// calls CompleteBankUpdate instead. Apart from a retry with the same
+	// idempotency key, the public token of a connection Flipcash already
+	// holds, whoever sends it, is answered INVALID_PUBLIC_TOKEN, and that
+	// connection and its link are not changed.
 	//
 	// The client sends the public token from Link's onSuccess callback. The
 	// server uses it and reads the bank and the accounts the user shared from
@@ -774,16 +803,21 @@ type BankServer interface {
 	// with StartBankLink, which carries the link over (it keeps its id; see
 	// CompleteBankLink). A user at the limit on linked banks, whom
 	// StartBankLink answers LIMIT_REACHED, removes the bank first (see
-	// RemoveBankLink) and then links it again. When Link finishes with
-	// onSuccess, the client calls CompleteBankUpdate.
+	// RemoveBankLink) and then links it again. A failure that says nothing
+	// about the link, for example because Plaid could not be reached, fails
+	// the call with an error instead, and the client tries again later.
+	//
+	// When Link finishes with onSuccess, the client calls CompleteBankUpdate.
 	// Link tokens are as for StartBankLink: short-lived, a new one each time
 	// Link opens.
 	StartBankUpdate(context.Context, *StartBankUpdateRequest) (*StartBankUpdateResponse, error)
 	// CompleteBankUpdate brings Flipcash's accounts for a link in line with
 	// the ones the user shares at Plaid, after Link finishes in update mode,
-	// and returns the link. Nothing from Link is sent. It always reads the
-	// link from Plaid at once, however recently Flipcash last read it (see
-	// ListBankLinks), so that the change shows immediately.
+	// and returns the link. Nothing from Link is sent: the public token Link
+	// returns after an update is not needed, and is not for CompleteBankLink
+	// either (see there). It always reads the link from Plaid at once,
+	// however recently Flipcash last read it (see ListBankLinks), so that the
+	// change shows immediately.
 	//
 	// A client calls it only after Link finishes in update mode with
 	// onSuccess, never after Link exits otherwise. A call also clears a

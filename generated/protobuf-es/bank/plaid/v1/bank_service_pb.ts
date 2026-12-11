@@ -167,7 +167,9 @@ proto3.util.setEnumType(StartBankLinkResponse_Result, "flipcash.bank.plaid.v1.St
  */
 export class CompleteBankLinkRequest extends Message<CompleteBankLinkRequest> {
   /**
-   * The public token Link's onSuccess callback returned.
+   * The public token Link's onSuccess callback returned, from Link opened
+   * with StartBankLink's token, never from an update (see
+   * CompleteBankLink).
    *
    * @generated from field: string public_token = 1;
    */
@@ -303,12 +305,13 @@ export enum CompleteBankLinkResponse_Result {
 
   /**
    * The public token cannot be used: it has expired (Plaid's public
-   * tokens expire after 30 minutes), or a request with another key has
-   * already used it. This call linked nothing, and a link that other
-   * request made is not changed. It is also the answer to a retry
-   * whose first attempt was answered OK with a link that has since
-   * been removed, and to a retry after the server has forgotten the
-   * key (see IdempotencyKey).
+   * tokens expire after 30 minutes), a request with another key has
+   * already used it, or it came from an update of a bank already
+   * linked (see CompleteBankLink). This call linked nothing, and the
+   * link that other request made, or that was updated, is not changed.
+   * It is also the answer to a retry whose first attempt was answered
+   * OK with a link that has since been removed, and to a retry after
+   * the server has forgotten the key (see IdempotencyKey).
    * On this result the client lists the links again, since the bank
    * may already be linked (see IdempotencyKey), before starting again
    * with StartBankLink.

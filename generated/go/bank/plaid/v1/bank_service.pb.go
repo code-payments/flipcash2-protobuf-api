@@ -116,12 +116,13 @@ const (
 	// starts again with StartBankLink.
 	CompleteBankLinkResponse_LIMIT_REACHED CompleteBankLinkResponse_Result = 2
 	// The public token cannot be used: it has expired (Plaid's public
-	// tokens expire after 30 minutes), or a request with another key has
-	// already used it. This call linked nothing, and a link that other
-	// request made is not changed. It is also the answer to a retry
-	// whose first attempt was answered OK with a link that has since
-	// been removed, and to a retry after the server has forgotten the
-	// key (see IdempotencyKey).
+	// tokens expire after 30 minutes), a request with another key has
+	// already used it, or it came from an update of a bank already
+	// linked (see CompleteBankLink). This call linked nothing, and the
+	// link that other request made, or that was updated, is not changed.
+	// It is also the answer to a retry whose first attempt was answered
+	// OK with a link that has since been removed, and to a retry after
+	// the server has forgotten the key (see IdempotencyKey).
 	// On this result the client lists the links again, since the bank
 	// may already be linked (see IdempotencyKey), before starting again
 	// with StartBankLink.
@@ -534,7 +535,9 @@ type CompleteBankLinkRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// The public token Link's onSuccess callback returned.
+	// The public token Link's onSuccess callback returned, from Link opened
+	// with StartBankLink's token, never from an update (see
+	// CompleteBankLink).
 	PublicToken string `protobuf:"bytes,1,opt,name=public_token,json=publicToken,proto3" json:"public_token,omitempty"`
 	// Key for retrying this request safely, a new one each time Link
 	// completes (see IdempotencyKey).
