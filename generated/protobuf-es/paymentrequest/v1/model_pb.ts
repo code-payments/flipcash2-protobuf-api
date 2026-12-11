@@ -308,6 +308,10 @@ export class PaymentRequestMetadata extends Message<PaymentRequestMetadata> {
  * messaging.v1.PaymentRequestWidget, and who may see or act on it is decided
  * by the chat.
  *
+ * A private group takes either type. A group that is not private takes a
+ * collection alone, for now: a split there is refused
+ * (CreatePaymentRequestResponse.CHAT_NOT_SUPPORTED).
+ *
  * @generated from message flipcash.paymentrequest.v1.GroupChatPaymentRequest
  */
 export class GroupChatPaymentRequest extends Message<GroupChatPaymentRequest> {
@@ -331,7 +335,8 @@ export class GroupChatPaymentRequest extends Message<GroupChatPaymentRequest> {
    */
   type: {
     /**
-     * Named members each owe the creator a share.
+     * Named members each owe the creator a share. In a private group
+     * alone, for now.
      *
      * @generated from field: flipcash.paymentrequest.v1.Split split = 2;
      */
@@ -459,6 +464,10 @@ export class DmPaymentRequest extends Message<DmPaymentRequest> {
  * else is plaintext everywhere, because the server needs it to check each
  * payment against its share and to decide when the request is complete.
  *
+ * For now a split is refused in a group that is not private (see
+ * GroupChatPaymentRequest), so its text, when set, is encrypted: the
+ * `plaintext` arm is not taken until splits are opened there.
+ *
  * @generated from message flipcash.paymentrequest.v1.Split
  */
 export class Split extends Message<Split> {
@@ -470,7 +479,8 @@ export class Split extends Message<Split> {
    */
   text: {
     /**
-     * Set in a group that is not private, and moderated.
+     * Set in a group that is not private, and moderated. Not taken for
+     * now, since a split is refused in a group that is not private.
      *
      * @generated from field: flipcash.paymentrequest.v1.PaymentRequestText plaintext = 1;
      */
