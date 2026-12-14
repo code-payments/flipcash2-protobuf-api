@@ -47,7 +47,9 @@ Never hand-edit or hand-merge anything under `generated/`, including indexes. Be
 - The root TypeScript `index.ts` gets one export per proto. A new file in an existing domain adds an expected duplicate. The namespace joins every directory above the version in path order, capitalizing each first letter (`kyc/coinbase/v1` becomes `KycCoinbase`).
 - Barrels follow filesystem-dependent `find` order. For each changed existing index, set `file` to its repo-relative path and run `diff <(git show HEAD:"$file" | sort) <(sort "$file")`. Keep duplicates when sorting. Expect only new exports or no difference. Check new indexes against the generated files. Commit expected exports and reorderings.
 
-The images are only partly pinned. They install `protoc` from apt on floating base images, clone the latest `googleapis` and install unversioned npm generators. A fresh build may fail or change unrelated output. Stop and report unexplained changes such as widespread header or API rewrites. Don't commit them, hand-fix them or change the tooling to work around them.
+The images are only partly pinned. They install `protoc` from apt on floating base images, clone the latest `googleapis` and install unversioned npm generators. A fresh build may fail or change unrelated output.
+
+Expect only the edited protos' generated output and the index changes above. Stop and report any other generated change, even a single unrelated `protoc` version header. Don't commit it, hand-fix it or change the tooling to work around it.
 
 ## Adding a proto file or service
 
