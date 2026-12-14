@@ -41,11 +41,20 @@ git ls-files -z --deleted -- generated/ | xargs -0 git restore --
 
 ## Generated code
 
-Never hand-edit or hand-merge anything under `generated/`, including indexes. Because `.gitattributes` disables text diffs there, inspect tracked changes with `git diff --text HEAD` or commits with `git show --text`. Read new untracked files directly. Check the expected output for each edited proto in both `generated/go/` and `generated/protobuf-es/`, following the full path below `proto/` (including `kyc/coinbase/v1/`).
+Never hand-edit or hand-merge anything under `generated/`, including indexes. Check the expected output for each edited proto in both `generated/go/` and `generated/protobuf-es/`, following the full path below `proto/` (including `kyc/coinbase/v1/`).
+
+Use `--text` because `.gitattributes` disables text diffs under `generated/`. Read new untracked files directly. For each changed existing `index.ts`, compare the same two versions as the diff.
+
+| Scope | Inspect | Compare indexes |
+| --- | --- | --- |
+| Uncommitted changes | `git diff --text HEAD` | `HEAD` to working tree |
+| Staged changes only | `git diff --text --cached HEAD` | `HEAD` to staged copy |
+| One commit | `git diff --text <sha>^ <sha>` | First parent to that commit |
+| Complete PR | `git diff --text origin/main...HEAD` | `git merge-base origin/main HEAD` to `HEAD` |
 
 - Go generates messages, validators (`Validate()` and `ValidateAll()`) and gRPC stubs for services. The committed TypeScript uses the class-based Protobuf-ES v1 API. Adding the first service to an existing proto adds `*_grpc.pb.go`, `*_connect.ts` and a local `index.ts` export for Connect. The root index gains no line.
 - The root TypeScript `index.ts` gets one export per proto. A new file in an existing domain adds an expected duplicate. The namespace joins every directory above the version in path order, capitalizing each first letter (`kyc/coinbase/v1` becomes `KycCoinbase`).
-- Barrels follow filesystem-dependent `find` order. For each changed existing index, set `file` to its repo-relative path and run `diff <(git show HEAD:"$file" | sort) <(sort "$file")`. Keep duplicates when sorting. Expect only new exports or no difference. Check new indexes against the generated files. Commit expected exports and reorderings.
+- Barrels follow filesystem-dependent `find` order. Sort both versions and diff them, keeping duplicates. Read a committed file with `git show <rev>:<path>` and a staged file with `git show :<path>`, using repo-relative paths. Expect only new exports or no difference. Check new indexes against the generated files on the new side of the diff. Commit expected exports and reorderings.
 
 The images are only partly pinned. They install `protoc` from apt on floating base images, clone the latest `googleapis` and install unversioned npm generators. A fresh build may fail or change unrelated output.
 
@@ -53,8 +62,8 @@ Expect only the edited protos' generated output and the index changes above. Sto
 
 ## Adding a proto file or service
 
-- Both generators discover `.proto` files with `find`. For a new service, add a link to the actual proto in the README's **Services** list. Two existing links are stale. Account lives in `proto/account/v1/flipcash_account_service.proto` and Blocklist in `proto/blocklist/v1/blocklist_service.proto`.
-- Follow a neighbouring header. For a new domain use `package flipcash.<domain>.v1`, `go_package` of `github.com/code-payments/flipcash2-protobuf-api/generated/go/<domain>/v1;<domain>pb`, `java_package` of `com.codeinc.flipcash.gen.<domain>.v1` and `objc_class_prefix` of `FPB<Domain>V1`. For KYC include both directories in order as in `proto/kyc/coinbase/v1/kyc_service.proto`.
+- Both generators discover `.proto` files with `find`. For a new service, add a link to the actual proto in the README's **Services** list.
+- Copy the header (`package`, `go_package`, `java_package`, `objc_class_prefix`) from a neighbouring service proto such as `proto/chat/v1/chat_service.proto`, substituting the domain. New domains use `FPB` in `objc_class_prefix`. For KYC include both directories in order as in `proto/kyc/coinbase/v1/kyc_service.proto`.
 - Preserve the shipped exceptions in their files. Account uses Go package `acountpb`, event uses Java package `com.codeinc.flipcash.gen.events.v1` and `proto/activity/v1/model.proto` uses `FCPBActivityV1`.
 - Keep imports acyclic. Check the graph with `grep -r '^import' proto`. Keep `common/v1` a leaf. It must never import another Flipcash domain.
 
@@ -71,11 +80,11 @@ Expect only the edited protos' generated output and the index changes above. Sto
 - **Validation.** Give constrained fields `protoc-gen-validate` rules following similar fields. Mark required messages and required `oneof` groups explicitly.
 - **Authentication.** For `common.v1.Auth`, sign the serialized enclosing message with `auth` unset. Follow local numbering and use field 10 for new domains. Require auth where the contract calls for it. Some RPCs allow optional auth. For streams, follow the RPC's contract. `StreamEvents` authenticates in the first message's `Params`.
 - **Results.** A typical response has a nested `Result` enum with `OK = 0` and `Result result = 1`. Document when each payload is set. Stream responses can use a `oneof` instead.
-- **Pagination.** Follow the RPC's comments for ordering, limits and cursors. Where `QueryOptions` uses an opaque paging token, omit it initially and echo the returned token unchanged. Some responses omit `paging_token` and `has_more`.
+- **Pagination.** Follow the domain's existing conventions and document ordering, limits and cursor semantics.
 - **Comments are the contract.** Document every new RPC and non-obvious field with `//` comments. Update them with every behaviour change.
 
 ## Commits, PRs and releases
 
 - Every commit subject and PR title uses conventional commits (`type(scope): summary`). Start the imperative summary lowercase. Use `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci` or `build`. The optional scope names the domain. Mark breaking changes with `!` after the type or scope.
-- PRs are squash-merged to `main`. A single commit supplies the subject. For multiple commits the PR title summarizes the whole change. GitHub appends `(#N)`.
+- PRs are squash-merged to `main`.
 - Releases are separate semver tags (`vMAJOR.MINOR.PATCH`) cut when consumers need a change. Additive API changes bump MINOR. Never tag or release unprompted.
