@@ -6,7 +6,7 @@ If a task assignment explicitly specifies its own procedure (which checks to run
 
 ## Layout
 
-Services and their request and response messages live in `proto/<domain>/v1/<name>_service.proto`. Put shared domain types in `model.proto` and common identifiers in `proto/common/v1/common.proto`. KYC has a separate directory and package per provider under `proto/kyc/<provider>/v1/`. Keep each provider's models separate.
+Services and their request and response messages live in `proto/<domain>/v1/<name>_service.proto`. The domain path can span multiple directories. Put shared domain types in `model.proto` and common identifiers in `proto/common/v1/common.proto`. Keep each provider's models in a separate package.
 
 ## Generating and verifying
 
@@ -41,7 +41,7 @@ git ls-files -z --deleted -- generated/ | xargs -0 git restore --
 
 ## Generated code
 
-Never hand-edit or hand-merge anything under `generated/`, including indexes. Check the expected output for each edited proto in both `generated/go/` and `generated/protobuf-es/`, following the full path below `proto/` (including `kyc/coinbase/v1/`).
+Never hand-edit or hand-merge anything under `generated/`, including indexes. Check the expected output for each edited proto in both `generated/go/` and `generated/protobuf-es/`. Both trees mirror the full directory hierarchy below `proto/`, including nested packages.
 
 Use `--text` because `.gitattributes` disables text diffs under `generated/`. Read new untracked files directly. For each changed existing `index.ts`, compare the same two versions as the diff.
 
@@ -53,7 +53,7 @@ Use `--text` because `.gitattributes` disables text diffs under `generated/`. Re
 | Complete PR | `git diff --text origin/main...HEAD` | `git merge-base origin/main HEAD` to `HEAD` |
 
 - Go generates messages, validators (`Validate()` and `ValidateAll()`) and gRPC stubs for services. The committed TypeScript uses the class-based Protobuf-ES v1 API. Adding the first service to an existing proto adds `*_grpc.pb.go`, `*_connect.ts` and a local `index.ts` export for Connect. The root index gains no line.
-- The root TypeScript `index.ts` gets one export per proto. A new file in an existing domain adds an expected duplicate. The namespace joins every directory above the version in path order, capitalizing each first letter (`kyc/coinbase/v1` becomes `KycCoinbase`).
+- The root TypeScript `index.ts` gets one export per proto. Expect duplicate exports for files in the same package directory. The generator forms the namespace by concatenating the directory names above the version in path order, uppercasing the first letter of each.
 - Barrels follow filesystem-dependent `find` order. Sort both versions and diff them, keeping duplicates. Read a committed file with `git show <rev>:<path>` and a staged file with `git show :<path>`, using repo-relative paths. Expect only new exports or no difference. Check new indexes against the generated files on the new side of the diff. Commit expected exports and reorderings.
 
 The images are only partly pinned. They install `protoc` from apt on floating base images, clone the latest `googleapis` and install unversioned npm generators. A fresh build may fail or change unrelated output.
@@ -63,7 +63,7 @@ Expect only the edited protos' generated output and the index changes above. Sto
 ## Adding a proto file or service
 
 - Both generators discover `.proto` files with `find`. For a new service, add a link to the actual proto in the README's **Services** list.
-- Copy the header (`package`, `go_package`, `java_package`, `objc_class_prefix`) from a neighbouring service proto such as `proto/chat/v1/chat_service.proto`, substituting the domain. New domains use `FPB` in `objc_class_prefix`. For KYC include both directories in order as in `proto/kyc/coinbase/v1/kyc_service.proto`.
+- Copy the header (`package`, `go_package`, `java_package`, `objc_class_prefix`) from a neighbouring service proto such as `proto/chat/v1/chat_service.proto`. Follow existing package naming conventions, including every path component in order for nested packages. New domains use `FPB` in `objc_class_prefix`.
 - Preserve the shipped exceptions in their files. Account uses Go package `acountpb`, event uses Java package `com.codeinc.flipcash.gen.events.v1` and `proto/activity/v1/model.proto` uses `FCPBActivityV1`.
 - Keep imports acyclic. Check the graph with `grep -r '^import' proto`. Keep `common/v1` a leaf. It must never import another Flipcash domain.
 
