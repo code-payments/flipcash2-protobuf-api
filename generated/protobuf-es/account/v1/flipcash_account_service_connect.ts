@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { GetUnauthenticatedUserFlagsRequest, GetUnauthenticatedUserFlagsResponse, GetUserFlagsRequest, GetUserFlagsResponse, LoginRequest, LoginResponse, RegisterRequest, RegisterResponse } from "./flipcash_account_service_pb";
+import { GetUnauthenticatedUserFlagsRequest, GetUnauthenticatedUserFlagsResponse, GetUserFlagsRequest, GetUserFlagsResponse, LoginRequest, LoginResponse, RegisterRequest, RegisterResponse } from "./flipcash_account_service_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
