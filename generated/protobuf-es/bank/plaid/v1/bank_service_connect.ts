@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CompleteBankLinkRequest, CompleteBankLinkResponse, CompleteBankUpdateRequest, CompleteBankUpdateResponse, ListBankLinksRequest, ListBankLinksResponse, RemoveBankLinkRequest, RemoveBankLinkResponse, StartBankLinkRequest, StartBankLinkResponse, StartBankUpdateRequest, StartBankUpdateResponse } from "./bank_service_pb";
+import { CompleteBankLinkRequest, CompleteBankLinkResponse, CompleteBankUpdateRequest, CompleteBankUpdateResponse, GetBankLinkRequest, GetBankLinkResponse, ListBankLinksRequest, ListBankLinksResponse, RemoveBankLinkRequest, RemoveBankLinkResponse, StartBankLinkRequest, StartBankLinkResponse, StartBankUpdateRequest, StartBankUpdateResponse } from "./bank_service_pb";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -39,10 +39,10 @@ import { MethodKind } from "@bufbuild/protobuf";
  * cashing out: their state for PRODUCT_OFFRAMP in flipcash.kyc.coinbase.v1
  * is VERIFIED. StartBankLink and CompleteBankLink answer KYC_REQUIRED to a
  * caller who is not, and DENIED to one Coinbase has blocked. Nothing else
- * checks verification. ListBankLinks, StartBankUpdate, CompleteBankUpdate and
- * RemoveBankLink do not, so verification never stops a user from seeing,
- * repairing or disconnecting what they have linked. Whether a payout can be
- * made is checked by whatever pays out.
+ * checks verification. ListBankLinks, GetBankLink, StartBankUpdate,
+ * CompleteBankUpdate and RemoveBankLink do not, so verification never stops a
+ * user from seeing, repairing or disconnecting what they have linked.
+ * Whether a payout can be made is checked by whatever pays out.
  *
  * To add an account at a bank already linked, to stop sharing one, or to
  * renew or repair a link as its next action asks:
@@ -61,6 +61,11 @@ import { MethodKind } from "@bufbuild/protobuf";
  * below): a link at which the user shares no account any more is kept, with
  * no accounts (see CompleteBankUpdate).
  *
+ * Where this API says that an account is removed from Flipcash, everywhere
+ * Flipcash uses it, that does not reach the record of what was already done
+ * with the account, such as a past payout to it, which keeps the account as
+ * it was then.
+ *
  * A link is gone at Plaid when Plaid reports that it no longer exists there,
  * and only then. A user withdrawing access to a link at their bank does not
  * make it gone: its next action is RECONNECT, and an update may restore it
@@ -73,13 +78,13 @@ import { MethodKind } from "@bufbuild/protobuf";
  * RemoveBankLink does, except that nothing is left to disconnect at Plaid.
  * It learns this from a notice Plaid sends it, or when it reads the link
  * from Plaid: in ListBankLinks, which then does not list the link, and in
- * StartBankUpdate and CompleteBankUpdate, which then answer NOT_FOUND. It
- * does so only when Plaid reports that the link is gone: when Plaid cannot
- * say, for example because it answers with an error or not in time, the link
- * is kept, and listed with next action TRY_LATER. A client therefore sees
- * such a bank disappear from its list; the user links it again with
- * StartBankLink, which makes a new link with a new id. A link removed this
- * way no longer counts toward the limit on linked banks.
+ * GetBankLink, StartBankUpdate and CompleteBankUpdate, which then answer
+ * NOT_FOUND. It does so only when Plaid reports that the link is gone: when
+ * Plaid cannot say, for example because it answers with an error or not in
+ * time, the link is kept, and listed with next action TRY_LATER. A client
+ * therefore sees such a bank disappear from its list; the user links it
+ * again with StartBankLink, which makes a new link with a new id. A link
+ * removed this way no longer counts toward the limit on linked banks.
  *
  * Flipcash keeps a link's accounts in line with what the user shares at
  * Plaid, adding the ones newly shared and removing the ones no longer shared,
@@ -94,11 +99,16 @@ import { MethodKind } from "@bufbuild/protobuf";
  *
  * Flipcash learns a link's state, its next action and relink_by, both when
  * it reads the link from Plaid and from notices Plaid sends it, and keeps
- * the latest it has learned (see BankLink.next_action). When a read from
+ * the latest it has learned (see BankLink.next_action). It also learns the
+ * next action from a problem with the link or its bank that Plaid reports
+ * when Flipcash otherwise uses the link, for example to let a payout provider
+ * reach one of its accounts; a failure there that says nothing about either,
+ * such as Plaid not answering in time, changes nothing. When a read from
  * Plaid fails without Plaid reporting a problem with the link or the bank,
  * though, the link's next action is TRY_LATER until a later read or notice
  * succeeds, whatever Flipcash had learned before. Such a link is read again
- * when the caller next lists their links (see ListBankLinks).
+ * when the caller next lists their links or gets it (see ListBankLinks and
+ * GetBankLink).
  *
  * No event or push announces a change in a link's next action, including
  * one Flipcash learns of from a notice, or a link removed because it is gone
@@ -111,9 +121,9 @@ import { MethodKind } from "@bufbuild/protobuf";
  * links can always list them, bring them in line with CompleteBankUpdate,
  * and remove a whole bank with RemoveBankLink, even once bank linking is no
  * longer available to them, so Flipcash never keeps a link the user cannot
- * see or disconnect: ListBankLinks, CompleteBankUpdate and RemoveBankLink do
- * not answer DENIED today. Removing a single account needs an update (see
- * StartBankUpdate), which DENIED can block.
+ * see or disconnect: ListBankLinks, GetBankLink, CompleteBankUpdate and
+ * RemoveBankLink do not answer DENIED today. Removing a single account needs
+ * an update (see StartBankUpdate), which DENIED can block.
  *
  * @generated from service flipcash.bank.plaid.v1.Bank
  */
@@ -302,8 +312,9 @@ export const Bank = {
      * each with its accounts. It is not paged.
      *
      * A link's next action and accounts reflect what Flipcash learned from
-     * Plaid recently, from reading the link or from a notice Plaid sent (see
-     * Bank). Flipcash reads links from Plaid from time to time and keeps the
+     * Plaid recently, from reading the link, from a notice Plaid sent, or
+     * from a problem Plaid reported when Flipcash used the link (see Bank).
+     * Flipcash reads links from Plaid from time to time and keeps the
      * latest it has learned: the server may return what it last learned
      * rather than ask Plaid again, since Plaid limits how often it can be
      * asked about a link (except for TRY_LATER, below). Plaid itself does
@@ -343,6 +354,22 @@ export const Bank = {
       name: "ListBankLinks",
       I: ListBankLinksRequest,
       O: ListBankLinksResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * GetBankLink gets one of the caller's linked banks, with its accounts,
+     * as ListBankLinks lists it: its next action and accounts are learned
+     * from Plaid in the same way, and a link whose next action is TRY_LATER
+     * is read from Plaid again. A link Plaid reports gone is removed (see
+     * Bank) and answered NOT_FOUND. A link that cannot be read from Plaid is
+     * answered OK, as ListBankLinks lists it.
+     *
+     * @generated from rpc flipcash.bank.plaid.v1.Bank.GetBankLink
+     */
+    getBankLink: {
+      name: "GetBankLink",
+      I: GetBankLinkRequest,
+      O: GetBankLinkResponse,
       kind: MethodKind.Unary,
     },
     /**

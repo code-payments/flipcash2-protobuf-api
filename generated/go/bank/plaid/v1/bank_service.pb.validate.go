@@ -920,6 +920,321 @@ var _ interface {
 	ErrorName() string
 } = ListBankLinksResponseValidationError{}
 
+// Validate checks the field values on GetBankLinkRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBankLinkRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBankLinkRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetBankLinkRequestMultiError, or nil if none found.
+func (m *GetBankLinkRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBankLinkRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.GetBankLinkId() == nil {
+		err := GetBankLinkRequestValidationError{
+			field:  "BankLinkId",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetBankLinkId()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetBankLinkRequestValidationError{
+					field:  "BankLinkId",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetBankLinkRequestValidationError{
+					field:  "BankLinkId",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetBankLinkId()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetBankLinkRequestValidationError{
+				field:  "BankLinkId",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if m.GetAuth() == nil {
+		err := GetBankLinkRequestValidationError{
+			field:  "Auth",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetAuth()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetBankLinkRequestValidationError{
+					field:  "Auth",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetBankLinkRequestValidationError{
+					field:  "Auth",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetAuth()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetBankLinkRequestValidationError{
+				field:  "Auth",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetBankLinkRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBankLinkRequestMultiError is an error wrapping multiple validation errors
+// returned by GetBankLinkRequest.ValidateAll() if the designated constraints
+// aren't met.
+type GetBankLinkRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBankLinkRequestMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBankLinkRequestMultiError) AllErrors() []error { return m }
+
+// GetBankLinkRequestValidationError is the validation error returned by
+// GetBankLinkRequest.Validate if the designated constraints aren't met.
+type GetBankLinkRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBankLinkRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBankLinkRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBankLinkRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBankLinkRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBankLinkRequestValidationError) ErrorName() string {
+	return "GetBankLinkRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBankLinkRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBankLinkRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBankLinkRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBankLinkRequestValidationError{}
+
+// Validate checks the field values on GetBankLinkResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBankLinkResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBankLinkResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetBankLinkResponseMultiError, or nil if none found.
+func (m *GetBankLinkResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBankLinkResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Result
+
+	if all {
+		switch v := interface{}(m.GetBankLink()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetBankLinkResponseValidationError{
+					field:  "BankLink",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetBankLinkResponseValidationError{
+					field:  "BankLink",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetBankLink()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetBankLinkResponseValidationError{
+				field:  "BankLink",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetBankLinkResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBankLinkResponseMultiError is an error wrapping multiple validation
+// errors returned by GetBankLinkResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetBankLinkResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBankLinkResponseMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBankLinkResponseMultiError) AllErrors() []error { return m }
+
+// GetBankLinkResponseValidationError is the validation error returned by
+// GetBankLinkResponse.Validate if the designated constraints aren't met.
+type GetBankLinkResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBankLinkResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBankLinkResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBankLinkResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBankLinkResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBankLinkResponseValidationError) ErrorName() string {
+	return "GetBankLinkResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBankLinkResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBankLinkResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBankLinkResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBankLinkResponseValidationError{}
+
 // Validate checks the field values on StartBankUpdateRequest with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.

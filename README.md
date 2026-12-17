@@ -21,6 +21,7 @@ The APIs and models for communication between Flipcash clients and server.
 - [KYC (Coinbase)](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/kyc/coinbase/v1/kyc_service.proto)
 - [Messaging](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/messaging/v1/messaging_service.proto)
 - [Moderation](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/moderation/v1/moderation_service.proto)
+- [Offramp (Coinbase)](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/offramp/coinbase/v1/offramp_service.proto)
 - [Payment Request](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/paymentrequest/v1/paymentrequest_service.proto)
 - [Phone Verification](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/phone/v1/phone_verification_service.proto)
 - [Poll](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/poll/v1/poll_service.proto)

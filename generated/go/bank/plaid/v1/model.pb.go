@@ -447,13 +447,15 @@ type BankLink struct {
 	//
 	// It is what Flipcash last learned, not a check made with the bank when
 	// the link is returned, so a link that has just broken may still show
-	// NONE for a while. Flipcash learns it both when it reads the link from
-	// Plaid, which it does from time to time (see ListBankLinks), and from
-	// notices Plaid sends it, and keeps the latest it has learned. Plaid
-	// itself does not check most of a link's details with the bank often,
-	// so most problems with a link reach Flipcash through Plaid's notices.
-	// A link gone at Plaid has no next action: once Flipcash learns of it,
-	// it removes the link, which is then not listed (see the Bank service).
+	// NONE for a while. Flipcash learns it when it reads the link from
+	// Plaid, which it does from time to time (see ListBankLinks), from
+	// notices Plaid sends it, and from a problem with the link or its bank
+	// that Plaid reports when Flipcash otherwise uses the link (see the Bank
+	// service), and keeps the latest it has learned. Plaid itself does not
+	// check most of a link's details with the bank often, so most problems
+	// with a link reach Flipcash through Plaid's notices. A link gone at
+	// Plaid has no next action: once Flipcash learns of it, it removes the
+	// link, which is then not listed (see the Bank service).
 	// Where Plaid reports that the user withdrew access to a single account
 	// at their bank, Flipcash removes that account, as if the user had
 	// unticked it in an update; not every bank reports this.

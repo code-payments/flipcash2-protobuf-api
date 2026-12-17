@@ -493,6 +493,128 @@ proto3.util.setEnumType(ListBankLinksResponse_Result, "flipcash.bank.plaid.v1.Li
 ]);
 
 /**
+ * @generated from message flipcash.bank.plaid.v1.GetBankLinkRequest
+ */
+export class GetBankLinkRequest extends Message<GetBankLinkRequest> {
+  /**
+   * The link to get.
+   *
+   * @generated from field: flipcash.bank.plaid.v1.BankLinkId bank_link_id = 1;
+   */
+  bankLinkId?: BankLinkId;
+
+  /**
+   * @generated from field: flipcash.common.v1.Auth auth = 10;
+   */
+  auth?: Auth;
+
+  constructor(data?: PartialMessage<GetBankLinkRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.bank.plaid.v1.GetBankLinkRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "bank_link_id", kind: "message", T: BankLinkId },
+    { no: 10, name: "auth", kind: "message", T: Auth },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetBankLinkRequest {
+    return new GetBankLinkRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetBankLinkRequest {
+    return new GetBankLinkRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetBankLinkRequest {
+    return new GetBankLinkRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetBankLinkRequest | PlainMessage<GetBankLinkRequest> | undefined, b: GetBankLinkRequest | PlainMessage<GetBankLinkRequest> | undefined): boolean {
+    return proto3.util.equals(GetBankLinkRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message flipcash.bank.plaid.v1.GetBankLinkResponse
+ */
+export class GetBankLinkResponse extends Message<GetBankLinkResponse> {
+  /**
+   * @generated from field: flipcash.bank.plaid.v1.GetBankLinkResponse.Result result = 1;
+   */
+  result = GetBankLinkResponse_Result.OK;
+
+  /**
+   * Set only when result == OK.
+   *
+   * @generated from field: flipcash.bank.plaid.v1.BankLink bank_link = 2;
+   */
+  bankLink?: BankLink;
+
+  constructor(data?: PartialMessage<GetBankLinkResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "flipcash.bank.plaid.v1.GetBankLinkResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "result", kind: "enum", T: proto3.getEnumType(GetBankLinkResponse_Result) },
+    { no: 2, name: "bank_link", kind: "message", T: BankLink },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetBankLinkResponse {
+    return new GetBankLinkResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetBankLinkResponse {
+    return new GetBankLinkResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetBankLinkResponse {
+    return new GetBankLinkResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetBankLinkResponse | PlainMessage<GetBankLinkResponse> | undefined, b: GetBankLinkResponse | PlainMessage<GetBankLinkResponse> | undefined): boolean {
+    return proto3.util.equals(GetBankLinkResponse, a, b);
+  }
+}
+
+/**
+ * @generated from enum flipcash.bank.plaid.v1.GetBankLinkResponse.Result
+ */
+export enum GetBankLinkResponse_Result {
+  /**
+   * @generated from enum value: OK = 0;
+   */
+  OK = 0,
+
+  /**
+   * Not answered today, as for ListBankLinks.
+   *
+   * @generated from enum value: DENIED = 1;
+   */
+  DENIED = 1,
+
+  /**
+   * The caller has no such link: it was never theirs, they removed it,
+   * or Flipcash removed it because it is gone at Plaid (see Bank). The
+   * client lists the links again.
+   *
+   * @generated from enum value: NOT_FOUND = 2;
+   */
+  NOT_FOUND = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(GetBankLinkResponse_Result)
+proto3.util.setEnumType(GetBankLinkResponse_Result, "flipcash.bank.plaid.v1.GetBankLinkResponse.Result", [
+  { no: 0, name: "OK" },
+  { no: 1, name: "DENIED" },
+  { no: 2, name: "NOT_FOUND" },
+]);
+
+/**
  * @generated from message flipcash.bank.plaid.v1.StartBankUpdateRequest
  */
 export class StartBankUpdateRequest extends Message<StartBankUpdateRequest> {

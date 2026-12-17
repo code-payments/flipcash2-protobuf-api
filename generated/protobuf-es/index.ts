@@ -19,6 +19,8 @@ export * as Common from './common/v1';
 export * as Intent from './intent/v1';
 export * as Profile from './profile/v1';
 export * as Profile from './profile/v1';
+export * as OfframpCoinbase from './offramp/coinbase/v1';
+export * as OfframpCoinbase from './offramp/coinbase/v1';
 export * as Phone from './phone/v1';
 export * as Phone from './phone/v1';
 export * as Account from './account/v1';

@@ -1,0 +1,347 @@
+syntax = "proto3";
+
+package flipcash.offramp.coinbase.v1;
+
+option go_package = "github.com/code-payments/flipcash2-protobuf-api/generated/go/offramp/coinbase/v1;offrampcoinbasepb";
+option java_package = "com.codeinc.flipcash.gen.offramp.coinbase.v1";
+option objc_class_prefix = "FPBOfframpCoinbaseV1";
+
+import "bank/plaid/v1/model.proto";
+import "common/v1/common.proto";
+import "offramp/coinbase/v1/model.proto";
+import "validate/validate.proto";
+
+// Offramp pays a user's own money out to their bank account in the United
+// States, through Coinbase. The user has an account of their own at Coinbase,
+// which the money passes through.
+//
+// Before the first payout, once:
+//
+//  1. The user verifies their identity with Coinbase for PRODUCT_OFFRAMP (see
+//     flipcash.kyc.coinbase.v1).
+//
+// To add a bank:
+//
+//  1. The app calls StartBankLink (see flipcash.bank.plaid.v1). If it does
+//     not answer OK, the user cannot add a bank now, and is not asked to
+//     agree to anything.
+//  2. The app gets the user's options (see GetPayoutOptions), shows them the
+//     text in PayoutOptions.ach_authorization, has them agree to it
+//     explicitly, and calls AuthorizeAch, before Plaid Link opens. It does so
+//     each time the user adds a bank. If either call answers DENIED, the
+//     user cannot add a bank now, and the flow stops there.
+//  3. The user links the bank in Plaid Link, and CompleteBankLink completes
+//     the link.
+//  4. The app calls EnableBankAccount, right away, for each account the user
+//     shared. Coinbase may refuse one, which the user then learns before any
+//     of their money has moved. An account that was not enabled then, for
+//     example because the app was closed or the user shared it later in an
+//     update (see CompleteBankUpdate), is enabled when the user picks it (see
+//     PayoutAccount.NOT_ENABLED).
+//
+// Linking a bank again to repair it, when an update cannot (see
+// StartBankUpdate), is not adding a bank, even when the user removes the bank
+// first to make room for it, and the app skips step 2. If the user has not
+// agreed to the text in use now, EnableBankAccount answers
+// AUTHORIZATION_REQUIRED, and the app asks them then.
+//
+// To make a payout:
+//
+//  1. The app calls GetPayoutOptions for the user's deposit address and
+//     limits. The user picks an enabled bank account and an amount, in whole
+//     cents, and confirms, with the fee OCP takes for the swap shown. The
+//     swap's fee must be exactly that fee, which the app has in
+//     UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
+//  2. The app makes the swap with OCP, with a new swap ID: from USDF to USDC,
+//     with the deposit address as the destination owner. No money moves yet,
+//     and OCP cancels the swap if it is not funded in time, 30 seconds by
+//     default. OCP may also refuse to make it, for example when Coinbase's
+//     pool lacks the USDC for it, without saying why: nothing is recorded
+//     then, and the app tells the user the payout cannot be made now.
+//  3. StartPayout records the payout, with the swap as its source.
+//  4. Once StartPayout answers OK, the app funds the swap. Nothing more is
+//     needed of the app to pay the bank: OCP completes the swap, and the
+//     server pays the bank when the money reaches Coinbase.
+//  5. The app polls GetPayoutStatus while it shows the payout. No event or
+//     push announces a change.
+//
+// The bank is paid what reached Coinbase, less Coinbase's fee if it takes
+// one. Coinbase says what its fee is only once the money has reached it, and
+// may only estimate it until the bank is paid, so the user confirms without
+// it (see Payout.bank_amount). If the bank is not paid, or sends the money
+// back, the money comes back to the user, less any fees (see
+// Payout.RETURNING).
+//
+// The server pays a bank account only if, when the money reaches Coinbase,
+// the user could still start a payout to it: StartPayout would answer
+// neither DENIED nor KYC_REQUIRED, and the account is ENABLED (see
+// PayoutAccount). If not, for whatever reason, as when the user removed the
+// account, Coinbase can no longer use its connection to the bank, or Coinbase
+// holds the user's account until they do something, the server does not wait
+// for that to change: the payout is not paid, and the server sends the money
+// back to the user as soon as it can (see Payout.ReturnReason.NOT_PAID). A
+// payout that Coinbase has begun to pay may still be paid after its bank is
+// removed.
+//
+// With AuthorizeAch, EnableBankAccount and StartPayout the server uses the
+// IP address the request came from, and with AuthorizeAch the user agent too:
+// the request's user-agent header, which the app sets as for any request to
+// Flipcash. Coinbase requires them. The server keeps them for as long as it
+// needs them to enable a bank, make a payout, or send its money back.
+service Offramp {
+    // GetPayoutOptions gets what the caller needs to start a payout, and which
+    // of their linked bank accounts payouts can be made to. It changes
+    // nothing and tells Coinbase nothing. It does not say whether the caller
+    // is verified: GetKycState does.
+    rpc GetPayoutOptions(GetPayoutOptionsRequest) returns (GetPayoutOptionsResponse);
+
+    // AuthorizeAch records that the caller agreed to the ACH authorization,
+    // now. The latest agreement is the one that counts, for every bank
+    // account enabled after it.
+    rpc AuthorizeAch(AuthorizeAchRequest) returns (AuthorizeAchResponse);
+
+    // EnableBankAccount registers one of the caller's linked bank accounts
+    // with Coinbase, so payouts can be made to it. The first one also opens the
+    // caller's account at Coinbase, only once even when the app enables
+    // several accounts at the same time, as it does after a bank is linked.
+    //
+    // Enabling an account already enabled changes nothing and returns the
+    // caller's options, so a retry is safe. After a gRPC error the account
+    // may or may not be enabled, and the client retries. Plaid or Coinbase
+    // failing without saying anything about the account, for example by not
+    // answering in time, is such an error.
+    rpc EnableBankAccount(EnableBankAccountRequest) returns (EnableBankAccountResponse);
+
+    // StartPayout records a payout the caller is about to fund, with what
+    // source and to which bank account, and returns it with the ID the server
+    // gave it. The client funds the swap only once this is answered OK, and
+    // only while the payout is AWAITING_DEPOSIT: money the server was not told
+    // of is not paid to a bank. That holds too for a swap the client finds
+    // still waiting to be funded, as after a restart (see GetPendingSwaps in
+    // OCP): it funds one it made for a payout only if StartPayout answered OK
+    // for it. The server answers quickly, so that the swap can be funded
+    // before OCP cancels it.
+    //
+    // A source the caller has already started a payout with is answered OK,
+    // with that payout as it is now, with nothing checked or changed, even if
+    // the request names another bank account. So a retry with the same
+    // source is safe, and the client funds the swap only if the payout it
+    // returns is still AWAITING_DEPOSIT. A source another user started a
+    // payout with is answered INVALID_SOURCE, since the swap is not the
+    // caller's.
+    //
+    // A payout stays AWAITING_DEPOSIT until its money reaches Coinbase, so a
+    // client that funded the swap and then lost track of it may be told to
+    // fund it again. It funds it with the swap's own funding intent, as
+    // always, and OCP refuses an intent it already has, so the money moves
+    // only once.
+    rpc StartPayout(StartPayoutRequest) returns (StartPayoutResponse);
+
+    // GetPayoutStatus gets one of the caller's payouts, with where it stands.
+    rpc GetPayoutStatus(GetPayoutStatusRequest) returns (GetPayoutStatusResponse);
+
+    // ListPayouts pages through the caller's payouts, the latest started
+    // first.
+    rpc ListPayouts(ListPayoutsRequest) returns (ListPayoutsResponse);
+}
+
+message GetPayoutOptionsRequest {
+    common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message GetPayoutOptionsResponse {
+    Result result = 1;
+    enum Result {
+        OK     = 0;
+        // Payouts are not available to the caller.
+        DENIED = 1;
+    }
+
+    // Set only when result == OK.
+    PayoutOptions payout_options = 2;
+}
+
+message AuthorizeAchRequest {
+    // AchAuthorization.version_id of the text the caller agreed to.
+    string version_id = 1 [(validate.rules).string = {
+        min_len: 1
+        max_len: 64
+    }];
+
+    common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message AuthorizeAchResponse {
+    Result result = 1;
+    enum Result {
+        OK       = 0;
+        // Payouts are not available to the caller. Nothing was recorded.
+        DENIED   = 1;
+        // The text is not the one in use now. Nothing was recorded. The app
+        // gets the options again and shows the user the new text.
+        OUTDATED = 2;
+    }
+}
+
+message EnableBankAccountRequest {
+    // The account to enable, one of the caller's linked bank accounts.
+    bank.plaid.v1.BankAccountId bank_account_id = 1 [(validate.rules).message.required = true];
+
+    common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message EnableBankAccountResponse {
+    // The server checks, in this order, for DENIED, KYC_REQUIRED and
+    // NOT_FOUND; then answers OK for an account that is ENABLED, and
+    // BANK_LINK_NEEDS_ACTION for one that is NEEDS_REPAIR, without asking
+    // Plaid or Coinbase about the account; then checks for
+    // AUTHORIZATION_REQUIRED. Only then does it ask Plaid and Coinbase about
+    // the account, and answer OK, NOT_FOUND, BANK_LINK_NEEDS_ACTION or
+    // ACCOUNT_REFUSED from what they say.
+    Result result = 1;
+    enum Result {
+        OK                     = 0;
+        // Payouts are not available to the caller, as when Coinbase has
+        // blocked them.
+        DENIED                 = 1;
+        // The caller is not verified with Coinbase for PRODUCT_OFFRAMP (see
+        // flipcash.kyc.coinbase.v1).
+        KYC_REQUIRED           = 2;
+        // The caller has no such bank account linked. The app lists their
+        // banks again (see ListBankLinks).
+        //
+        // It is also the answer when Plaid, asked about the account, reports
+        // that the account or its whole link is gone. The server first brings
+        // the link in line with Plaid, as listing it would, so the account is
+        // no longer listed.
+        NOT_FOUND              = 3;
+        // The caller has not agreed to the ACH authorization in use now. The
+        // app shows it (see PayoutOptions.ach_authorization), calls
+        // AuthorizeAch, and enables the account again.
+        AUTHORIZATION_REQUIRED = 4;
+        // The connection to the account's bank has a problem, and the
+        // account's status does not change. The app does what the
+        // next_action of the account's bank link says.
+        //
+        // An account that is NEEDS_REPAIR is answered at once. It becomes
+        // ENABLED or NOT_ENABLED by itself, with no call to
+        // EnableBankAccount, and while the link's next action is NONE the
+        // app waits (see PayoutAccount).
+        //
+        // For any other, Plaid reported a problem with the account's bank
+        // link or its bank, such as the bank being down for now, which the
+        // server recorded on the link before answering (see
+        // flipcash.bank.plaid.v1.BankLink.next_action). Once the link's next
+        // action is NONE again, the user enables the account again.
+        BANK_LINK_NEEDS_ACTION = 5;
+        // Payouts cannot be made to this account: Coinbase refused it, for
+        // example because it could not tell that the account is the
+        // caller's, or Plaid will not let Coinbase reach it, for good. The
+        // account is REFUSED (see PayoutAccount), and the user enables
+        // another one, one they own.
+        ACCOUNT_REFUSED        = 6;
+    }
+
+    // The caller's options, with the account enabled. Set only when
+    // result == OK.
+    PayoutOptions payout_options = 2;
+}
+
+message StartPayoutRequest {
+    // What is going to send the money: a swap the caller has made but
+    // not funded (see PayoutSource.swap_id). The server reads its amount
+    // from it.
+    PayoutSource source = 1 [(validate.rules).message.required = true];
+
+    // The bank account to pay, one of the caller's enabled ones.
+    bank.plaid.v1.BankAccountId bank_account_id = 2 [(validate.rules).message.required = true];
+
+    common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message StartPayoutResponse {
+    // On any result but OK nothing was recorded, and the client does not fund
+    // the swap, which OCP then cancels.
+    //
+    // A source the caller has already started a payout with is answered
+    // first (see StartPayout). Otherwise the server checks, in this order, for
+    // DENIED, KYC_REQUIRED, NOT_ENABLED, INVALID_SOURCE and INVALID_AMOUNT.
+    Result result = 1;
+    enum Result {
+        OK             = 0;
+        // Payouts are not available to the caller, as when Coinbase has
+        // blocked them.
+        DENIED         = 1;
+        // The caller is not verified with Coinbase for PRODUCT_OFFRAMP, or no
+        // longer is (see flipcash.kyc.coinbase.v1).
+        KYC_REQUIRED   = 2;
+        // The bank account is not ENABLED, or no longer is (see
+        // PayoutAccount), which includes an account that is no longer
+        // linked, or never was. The app gets the caller's options again, and
+        // acts on the account's status there (see PayoutAccount), or has the
+        // user pick another account.
+        NOT_ENABLED    = 3;
+        // The swap is not one the server can pay out: OCP does not have it,
+        // or it is not the caller's, not from USDF to USDC, not sent to the
+        // caller's deposit address, or no longer waiting to be funded. The
+        // app makes a new swap and starts over.
+        INVALID_SOURCE = 4;
+        // The swap's amount cannot be paid out: it is outside the caller's
+        // limits (see PayoutOptions), or not in whole cents, which is all a
+        // bank can be paid. The app gets the options again, and makes a new
+        // swap for another amount.
+        INVALID_AMOUNT = 5;
+    }
+
+    // Set only when result == OK.
+    Payout payout = 2;
+}
+
+message GetPayoutStatusRequest {
+    PayoutId id = 1 [(validate.rules).message.required = true];
+
+    common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message GetPayoutStatusResponse {
+    Result result = 1;
+    enum Result {
+        OK        = 0;
+        // Not answered today: a caller can always follow the payouts they
+        // started, even once payouts are no longer available to them.
+        DENIED    = 1;
+        // The caller has started no such payout.
+        NOT_FOUND = 2;
+    }
+
+    // Set only when result == OK.
+    Payout payout = 2;
+}
+
+message ListPayoutsRequest {
+    // Only page_size, capped at 100, and paging_token are used. The order is
+    // fixed. paging_token is unset for the first page, and then the one the
+    // page before returned.
+    common.v1.QueryOptions query_options = 1;
+
+    common.v1.Auth auth = 10 [(validate.rules).message.required = true];
+}
+
+message ListPayoutsResponse {
+    Result result = 1;
+    enum Result {
+        OK     = 0;
+        // Not answered today, as for GetPayoutStatus.
+        DENIED = 1;
+    }
+
+    // One page of the caller's payouts, the latest started first. Empty when
+    // there are none. Set only when result == OK.
+    repeated Payout payouts = 2 [(validate.rules).repeated.max_items = 100];
+
+    // Gets the next page. Opaque. Set only when has_more.
+    common.v1.PagingToken paging_token = 3;
+
+    // Whether there are more payouts after this page.
+    bool has_more = 4;
+}

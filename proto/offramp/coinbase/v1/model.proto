@@ -1,0 +1,280 @@
+syntax = "proto3";
+
+package flipcash.offramp.coinbase.v1;
+
+option go_package = "github.com/code-payments/flipcash2-protobuf-api/generated/go/offramp/coinbase/v1;offrampcoinbasepb";
+option java_package = "com.codeinc.flipcash.gen.offramp.coinbase.v1";
+option objc_class_prefix = "FPBOfframpCoinbaseV1";
+
+import "bank/plaid/v1/model.proto";
+import "common/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+import "validate/validate.proto";
+
+// PayoutId identifies a payout. The server assigns it when the payout is
+// started (see StartPayout). It is opaque, and is not the payout's source.
+message PayoutId {
+    bytes value = 1 [(validate.rules).bytes = {
+        min_len: 16
+        max_len: 16
+    }];
+}
+
+// PayoutSource names what sends a payout's money to Coinbase, in the
+// caller's name, to their deposit address. It is the source of one payout
+// only, so it is also what makes StartPayout safe to retry, and how the server
+// tells which payout money that reaches Coinbase is for. The client picks its
+// ID at random, as it does for any swap, and a new one for each payout.
+//
+// The kinds grow over time. A client shows a payout whose source it does not
+// know like any other.
+message PayoutSource {
+    oneof kind {
+        option (validate.required) = true;
+
+        // An OCP swap from USDF into USDC, with the caller's deposit address
+        // as its destination owner. It is made, but not yet funded, when the
+        // payout is started (see StartPayout).
+        common.v1.SwapId swap_id = 1;
+    }
+}
+
+// PayoutOptions is what a user needs to start a payout, and where each of
+// their bank accounts stands for one.
+message PayoutOptions {
+    // Every bank account the user has linked (see flipcash.bank.plaid.v1), in
+    // the order ListBankLinks gives them. Empty when they have linked none.
+    //
+    // They are the accounts as Flipcash holds them: unlike ListBankLinks, the
+    // server does not read them from Plaid again.
+    repeated PayoutAccount bank_accounts = 1 [(validate.rules).repeated.max_items = 256];
+
+    // The user's own Solana address at Coinbase, which a payout's money is
+    // sent to as USDC. It is an owner address, not a token account. Unset
+    // until the user first tries to enable a bank account, and may be set
+    // from then on even if that account was not enabled. Once set it stays
+    // set, even when the user later removes their banks, so it is always set
+    // while any of bank_accounts is ENABLED.
+    //
+    // It rarely changes. The client gets it afresh before each payout, as in
+    // the steps of the Offramp service, and a swap made to an address that is
+    // no longer this one is refused (see StartPayoutResponse.INVALID_SOURCE).
+    //
+    // It is for payouts only: money that reaches it any other way is not paid
+    // to a bank.
+    common.v1.PublicKey deposit_address = 2;
+
+    // What the user agrees to each time they add a bank (see
+    // AuthorizeAch).
+    AchAuthorization ach_authorization = 3 [(validate.rules).message.required = true];
+
+    // The smallest and the largest a single payout can be, in US dollars
+    // (currency "usd"). Each is unset when there is no such limit, and is in
+    // whole cents when set. They are about what is sent to deposit_address,
+    // without the fee for sending it.
+    //
+    // The limits can change. StartPayout refuses a payout outside the limits
+    // in force when it is called, and one that is not in whole cents (see
+    // StartPayoutResponse.INVALID_AMOUNT). An amount equal to a limit is
+    // within it. A client rounds native_amount to the cent before it
+    // compares an amount with a limit, since it is not exact.
+    common.v1.FiatPaymentAmount min_amount = 4;
+    common.v1.FiatPaymentAmount max_amount = 5;
+}
+
+// PayoutAccount is one of a user's linked bank accounts, and whether payouts
+// can be made to it.
+message PayoutAccount {
+    // The account, as bank linking holds it. Its id is what EnableBankAccount
+    // and StartPayout take.
+    bank.plaid.v1.BankAccount bank_account = 1 [(validate.rules).message.required = true];
+
+    // The bank link the account belongs to (see flipcash.bank.plaid.v1),
+    // whose next_action says what the user does when the account is
+    // NEEDS_REPAIR, and which RemoveBankLink takes to remove the bank.
+    bank.plaid.v1.BankLinkId bank_link_id = 2 [(validate.rules).message.required = true];
+
+    // The account's bank.
+    bank.plaid.v1.Institution institution = 3 [(validate.rules).message.required = true];
+
+    // A client does not offer payouts to an account whose status it does not
+    // know.
+    Status status = 4;
+    enum Status {
+        UNKNOWN      = 0;
+
+        // Payouts can be made to it.
+        ENABLED      = 1;
+
+        // It has to be enabled before payouts can be made to it. The app
+        // lists it like any other, and calls EnableBankAccount when the user
+        // picks it.
+        //
+        // It was not enabled after it was linked, or it was and no longer
+        // is, for example because its bank was linked again since, or
+        // Coinbase can no longer use it and it cannot be repaired.
+        NOT_ENABLED  = 2;
+
+        // Coinbase refused the account itself, or Plaid will not let
+        // Coinbase reach it, for good, so the user's payouts go to another
+        // account. They may try to have it enabled again, for example after
+        // they corrected their name with SubmitKyc (see
+        // flipcash.kyc.coinbase.v1), though it may be refused again.
+        REFUSED      = 3;
+
+        // Coinbase can no longer use the account's connection to the bank,
+        // which may be repaired, and payouts cannot be made to it until it
+        // is. What the user does about it is what the next_action of the
+        // account's bank link says (see GetBankLink in
+        // flipcash.bank.plaid.v1), which comes from Plaid alone. When
+        // Coinbase reports the problem, the server reads the link from Plaid
+        // at once, so the link shows any problem Plaid knows of. While it is
+        // NONE, Plaid has not said what is wrong yet: the app shows that the
+        // account cannot be paid for now, offers nothing to do about it,
+        // and waits for the link's next action. So it is too after the link
+        // is repaired, until Coinbase can use the account again. The user
+        // can pick another account meanwhile.
+        //
+        // Once Coinbase can use the account again it is ENABLED by itself,
+        // with no call to EnableBankAccount, or NOT_ENABLED should it have to
+        // be enabled again. The server checks with Coinbase when the link is
+        // updated (see CompleteBankUpdate), and from time to time: if Coinbase
+        // still cannot use the account while its link has no problem, the
+        // account becomes NOT_ENABLED, so the user can enable it again. If an
+        // update cannot repair the link, the user links the bank again (see
+        // StartBankLink) or removes it.
+        NEEDS_REPAIR = 4;
+    }
+}
+
+// AchAuthorization is the text in which a user authorizes payments to their
+// bank accounts over ACH, the US network between banks.
+message AchAuthorization {
+    // Identifies this version of the text. Opaque; sent back as is in
+    // AuthorizeAchRequest.version_id.
+    string version_id = 1 [(validate.rules).string = {
+        min_len: 1
+        max_len: 64
+    }];
+
+    // The text, in plain text, shown to the user whole and unchanged.
+    string text = 2 [(validate.rules).string = {
+        min_len: 1
+        max_len: 16384
+    }];
+}
+
+// Payout is one payment of a user's own money to their bank account.
+message Payout {
+    PayoutId id = 1 [(validate.rules).message.required = true];
+
+    // What sends its money to Coinbase.
+    PayoutSource source = 2 [(validate.rules).message.required = true];
+
+    // The bank account it pays, and its bank, as they were when the payout
+    // was started. They stay when the user removes the bank since, so the
+    // account may no longer be one of theirs.
+    bank.plaid.v1.BankAccount bank_account = 3 [(validate.rules).message.required = true];
+    bank.plaid.v1.Institution institution = 4 [(validate.rules).message.required = true];
+
+    // Where the payout stands. A client treats a status it does not know as
+    // still under way.
+    //
+    // A payout goes from AWAITING_DEPOSIT to PAYING, then PAID. From
+    // AWAITING_DEPOSIT it can instead end CANCELED. From AWAITING_DEPOSIT,
+    // PAYING or PAID it can go to RETURNING, then RETURNED. CANCELED and
+    // RETURNED are final, and PAID is too unless the bank sends the money
+    // back. A client that polls may not see every status a payout passes
+    // through, and takes any move along these as it comes.
+    //
+    // A payout can wait on the user's standing with Coinbase. While Coinbase
+    // holds the user's account there, for example until they accept new
+    // terms, the bank is not paid (see Offramp), and Coinbase may not send
+    // the money back either, so the payout may stay AWAITING_DEPOSIT or
+    // RETURNING. So an app that shows a payout in either status also gets the
+    // user's state (see GetKycState in flipcash.kyc.coinbase.v1), and offers
+    // whatever it asks of them. Once they have done it, the payout goes on
+    // with nothing more from the app: one RETURNING comes back to them, and
+    // one AWAITING_DEPOSIT is paid or not, as any other, when its money
+    // reaches Coinbase.
+    //
+    // A user Coinbase has blocked (see KycState.BLOCKED) has nothing they can
+    // do, and their state asks nothing of them. The app shows its message for
+    // BLOCKED, and the money of such a payout is settled with the user
+    // through Flipcash support.
+    Status status = 5;
+    enum Status {
+        UNKNOWN          = 0;
+
+        // The money has not reached Coinbase: the swap is not funded yet, or
+        // its money is on its way. The client funds the swap only while the
+        // payout is AWAITING_DEPOSIT (see StartPayout).
+        AWAITING_DEPOSIT = 1;
+
+        // The money reached Coinbase, which is paying it to the bank.
+        PAYING           = 2;
+
+        // Coinbase has paid the bank. When the bank shows the money to the
+        // user is up to the bank.
+        //
+        // It is usually the last status, but the bank can still send the
+        // money back, days or even weeks later: RETURNING is next then.
+        PAID             = 3;
+
+        // The bank account is not getting the money, and the server is
+        // sending it back to the user, as soon as it can. return_reason says
+        // why.
+        RETURNING        = 4;
+
+        // The money is back with the user, as USDC in the USDC token account
+        // of their wallet, the owner of the payout's swap. The app converts
+        // it to USDF as it does any USDC it finds there.
+        RETURNED         = 5;
+
+        // Its swap was canceled or failed in OCP, so no money reached
+        // Coinbase. OCP cancels a swap that is not funded in time, and one
+        // whose transaction fails after it was funded, once it has given the
+        // money back to the user; it marks the swap failed when it could not
+        // give it back. This status does not tell them apart, so the app does
+        // not say that the money of a swap it funded is back: what becomes of
+        // it is up to OCP. It is the last status: such a swap can never send
+        // money. The user starts over with a new swap and payout.
+        CANCELED         = 6;
+    }
+
+    // What is sent to Coinbase, in US dollars, without the fee for sending
+    // it: the amount of the swap. It is in whole cents.
+    common.v1.FiatPaymentAmount amount = 6 [(validate.rules).message.required = true];
+
+    // What the bank is paid: amount less Coinbase's fee, if it takes one.
+    // It is unset before PAYING, and set by PAID at the latest. While PAYING
+    // it may be unset, or Coinbase's estimate, which can still change until
+    // the bank is paid. It is unset for a payout the bank was not paid (see
+    // ReturnReason.NOT_PAID), even if an estimate was set before.
+    common.v1.FiatPaymentAmount bank_amount = 7;
+
+    // Why the bank account did not get the money. Set from RETURNING on. A
+    // client shows a reason it does not know as a generic one.
+    ReturnReason return_reason = 8;
+    enum ReturnReason {
+        NONE      = 0;
+
+        // The bank was not paid: payouts could no longer be made to the bank
+        // account when the money reached Coinbase, for whatever reason (see
+        // Offramp), as when the user removed it or Coinbase could no longer
+        // use its connection to the bank, or Coinbase could not pay it. The
+        // server does not wait for that to change.
+        NOT_PAID  = 1;
+
+        // The bank sent the money back, for example because the account is
+        // closed.
+        SENT_BACK = 2;
+    }
+
+    // What came back to the user. It can be less than amount, by fees. Set
+    // once RETURNED.
+    common.v1.FiatPaymentAmount returned_amount = 9;
+
+    // When the payout was started.
+    google.protobuf.Timestamp started_at = 10 [(validate.rules).timestamp.required = true];
+}
