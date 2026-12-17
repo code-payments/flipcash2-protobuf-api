@@ -5,7 +5,7 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Duration, Message, proto3, protoInt64, Timestamp } from "@bufbuild/protobuf";
-import { Auth, CountryCode, Platform, PublicKey, Region, Signature, UserId } from "../../common/v1/common_pb.js";
+import { Auth, CountryCode, Platform, PublicKey, Region, Signature, UserId } from "../../common/v1/common_pb";
 
 /**
  * @generated from message flipcash.account.v1.RegisterRequest
