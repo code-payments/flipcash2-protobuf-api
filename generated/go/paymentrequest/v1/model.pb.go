@@ -434,6 +434,10 @@ func (*PaymentRequestMetadata_Dm) isPaymentRequestMetadata_Kind() {}
 // not. It is shown in that chat as a message carrying a
 // messaging.v1.PaymentRequestWidget, and who may see or act on it is decided
 // by the chat.
+//
+// A private group takes either type. A group that is not private takes a
+// collection alone, for now: a split there is refused
+// (CreatePaymentRequestResponse.CHAT_NOT_SUPPORTED).
 type GroupChatPaymentRequest struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -519,7 +523,8 @@ type isGroupChatPaymentRequest_Type interface {
 }
 
 type GroupChatPaymentRequest_Split struct {
-	// Named members each owe the creator a share.
+	// Named members each owe the creator a share. In a private group
+	// alone, for now.
 	Split *Split `protobuf:"bytes,2,opt,name=split,proto3,oneof"`
 }
 
@@ -633,6 +638,10 @@ func (*DmPaymentRequest_Collection) isDmPaymentRequest_Type() {}
 // in a group that is not private and encrypted in a private group. Everything
 // else is plaintext everywhere, because the server needs it to check each
 // payment against its share and to decide when the request is complete.
+//
+// For now a split is refused in a group that is not private (see
+// GroupChatPaymentRequest), so its text, when set, is encrypted: the
+// `plaintext` arm is not taken until splits are opened there.
 type Split struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -748,7 +757,8 @@ type isSplit_Text interface {
 }
 
 type Split_Plaintext struct {
-	// Set in a group that is not private, and moderated.
+	// Set in a group that is not private, and moderated. Not taken for
+	// now, since a split is refused in a group that is not private.
 	Plaintext *PaymentRequestText `protobuf:"bytes,1,opt,name=plaintext,proto3,oneof"`
 }
 

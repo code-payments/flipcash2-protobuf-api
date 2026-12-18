@@ -37,11 +37,13 @@ const (
 // request is made, a group chat (GroupChatPaymentRequest) or a DM
 // (DmPaymentRequest), and the second is its type: a split (Split), where named
 // members each owe a share, or a collection (Collection), where any member may
-// pay a fixed amount once. A group chat request may be either type; a DM
-// request is a collection alone, which the other member of the DM, the only
-// one who can pay it, may pay once. Every kind shares its identity, creator,
-// status, version and the RPCs below; what each layer adds is documented on
-// its message.
+// pay a fixed amount once. A request in a private group may be either type;
+// one in a group that is not private is a collection alone, for now, since a
+// split there is refused (CreatePaymentRequestResponse.CHAT_NOT_SUPPORTED); a
+// DM request is a collection alone, which the other member of the DM, the
+// only one who can pay it, may pay once. Every kind shares its identity,
+// creator, status, version and the RPCs below; what each layer adds is
+// documented on its message.
 //
 // A request is shown in its chat, a group or a DM, as a message. The creator
 // first calls CreatePaymentRequest, then sends the returned PaymentRequestId
@@ -273,11 +275,13 @@ func (c *paymentRequestClient) MarkPaid(ctx context.Context, in *MarkPaidRequest
 // request is made, a group chat (GroupChatPaymentRequest) or a DM
 // (DmPaymentRequest), and the second is its type: a split (Split), where named
 // members each owe a share, or a collection (Collection), where any member may
-// pay a fixed amount once. A group chat request may be either type; a DM
-// request is a collection alone, which the other member of the DM, the only
-// one who can pay it, may pay once. Every kind shares its identity, creator,
-// status, version and the RPCs below; what each layer adds is documented on
-// its message.
+// pay a fixed amount once. A request in a private group may be either type;
+// one in a group that is not private is a collection alone, for now, since a
+// split there is refused (CreatePaymentRequestResponse.CHAT_NOT_SUPPORTED); a
+// DM request is a collection alone, which the other member of the DM, the
+// only one who can pay it, may pay once. Every kind shares its identity,
+// creator, status, version and the RPCs below; what each layer adds is
+// documented on its message.
 //
 // A request is shown in its chat, a group or a DM, as a message. The creator
 // first calls CreatePaymentRequest, then sends the returned PaymentRequestId
