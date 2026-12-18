@@ -50,11 +50,14 @@ message PayoutOptions {
     repeated PayoutAccount bank_accounts = 1 [(validate.rules).repeated.max_items = 256];
 
     // The user's own Solana address at Coinbase, which a payout's money is
-    // sent to as USDC. It is an owner address, not a token account. Unset
-    // until the user first tries to enable a bank account, and may be set
-    // from then on even if that account was not enabled. Once set it stays
-    // set, even when the user later removes their banks, so it is always set
-    // while any of bank_accounts is ENABLED.
+    // sent to as USDC. It is an owner address, not a token account.
+    //
+    // Coinbase makes it when the user first tries to enable a bank account,
+    // and it is unset until Coinbase has it ready, which is often at once
+    // but may be only after an account is ENABLED. While it is unset no
+    // payout can be made, even to an ENABLED account: the app tells the user
+    // that payouts are almost ready, and gets the options again later. Once
+    // set it stays set, even when the user later removes their banks.
     //
     // It rarely changes. The client gets it afresh before each payout, as in
     // the steps of the Offramp service, and a swap made to an address that is
@@ -103,7 +106,8 @@ message PayoutAccount {
     enum Status {
         UNKNOWN      = 0;
 
-        // Payouts can be made to it.
+        // Payouts can be made to it, once the user's deposit address is
+        // ready (see PayoutOptions.deposit_address).
         ENABLED      = 1;
 
         // It has to be enabled before payouts can be made to it. The app

@@ -48,10 +48,11 @@ import "validate/validate.proto";
 // To make a payout:
 //
 //  1. The app calls GetPayoutOptions for the user's deposit address and
-//     limits. The user picks an enabled bank account and an amount, in whole
-//     cents, and confirms, with the fee OCP takes for the swap shown. The
-//     swap's fee must be exactly that fee, which the app has in
-//     UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
+//     limits. Without a deposit address no payout can be made yet (see
+//     PayoutOptions.deposit_address). The user picks an enabled bank account
+//     and an amount, in whole cents, and confirms, with the fee OCP takes for
+//     the swap shown. The swap's fee must be exactly that fee, which the app
+//     has in UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
 //  2. The app makes the swap with OCP, with a new swap ID: from USDF to USDC,
 //     with the deposit address as the destination owner. No money moves yet,
 //     and OCP cancels the swap if it is not funded in time, 30 seconds by
@@ -91,8 +92,9 @@ import "validate/validate.proto";
 service Offramp {
     // GetPayoutOptions gets what the caller needs to start a payout, and which
     // of their linked bank accounts payouts can be made to. It changes
-    // nothing and tells Coinbase nothing. It does not say whether the caller
-    // is verified: GetKycState does.
+    // nothing and tells Coinbase nothing, though while the caller's deposit
+    // address is not ready it asks Coinbase whether it is. It does not say
+    // whether the caller is verified: GetKycState does.
     rpc GetPayoutOptions(GetPayoutOptionsRequest) returns (GetPayoutOptionsResponse);
 
     // AuthorizeAch records that the caller agreed to the ACH authorization,
@@ -103,7 +105,9 @@ service Offramp {
     // EnableBankAccount registers one of the caller's linked bank accounts
     // with Coinbase, so payouts can be made to it. The first one also opens the
     // caller's account at Coinbase, only once even when the app enables
-    // several accounts at the same time, as it does after a bank is linked.
+    // several accounts at the same time, as it does after a bank is linked,
+    // and has Coinbase make the caller's deposit address, which may be ready
+    // only later (see PayoutOptions.deposit_address).
     //
     // Enabling an account already enabled changes nothing and returns the
     // caller's options, so a retry is safe. After a gRPC error the account
