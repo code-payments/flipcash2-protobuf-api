@@ -114,9 +114,11 @@ message PayoutAccount {
         // lists it like any other, and calls EnableBankAccount when the user
         // picks it.
         //
-        // It was not enabled after it was linked, or it was, and its bank
-        // was linked again since, on a new connection to the bank, which the
-        // account has to be enabled on again.
+        // It was not enabled after it was linked, or it was and has to be
+        // enabled again: its bank was linked again since, on a new connection
+        // to the bank, or Plaid has since given the account a new ID on the
+        // same connection, as it does at some banks when an account is
+        // renamed.
         NOT_ENABLED     = 2;
 
         // Coinbase refused the account itself, or Plaid will not let
