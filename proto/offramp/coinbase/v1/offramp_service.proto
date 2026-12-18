@@ -202,8 +202,8 @@ message EnableBankAccountResponse {
     // RELINK_REQUIRED for one that is RELINK_REQUIRED, without asking Plaid or
     // Coinbase about the account; then checks for AUTHORIZATION_REQUIRED. Only
     // then does it ask Plaid and Coinbase about the account, and answer OK,
-    // NOT_FOUND, BANK_LINK_NEEDS_ACTION, ACCOUNT_REFUSED or RELINK_REQUIRED
-    // from what they say.
+    // KYC_REQUIRED, NOT_FOUND, BANK_LINK_NEEDS_ACTION, ACCOUNT_REFUSED or
+    // RELINK_REQUIRED from what they say.
     Result result = 1;
     enum Result {
         OK                     = 0;
@@ -229,10 +229,9 @@ message EnableBankAccountResponse {
         // account's status does not change. The app does what the
         // next_action of the account's bank link says.
         //
-        // An account that is NEEDS_REPAIR is answered at once. It becomes
-        // ENABLED or RELINK_REQUIRED by itself, with no call to
-        // EnableBankAccount, and while the link's next action is NONE the
-        // app waits (see PayoutAccount).
+        // An account that is NEEDS_REPAIR is answered at once. Its status
+        // changes by itself, with no call to EnableBankAccount, and while the
+        // link's next action is NONE the app waits (see PayoutAccount).
         //
         // For any other, Plaid reported a problem with the account's bank
         // link or its bank, such as the bank being down for now, which the
