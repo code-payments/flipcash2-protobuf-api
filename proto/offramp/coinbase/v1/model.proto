@@ -104,27 +104,27 @@ message PayoutAccount {
     // know.
     Status status = 4;
     enum Status {
-        UNKNOWN      = 0;
+        UNKNOWN         = 0;
 
         // Payouts can be made to it, once the user's deposit address is
         // ready (see PayoutOptions.deposit_address).
-        ENABLED      = 1;
+        ENABLED         = 1;
 
         // It has to be enabled before payouts can be made to it. The app
         // lists it like any other, and calls EnableBankAccount when the user
         // picks it.
         //
-        // It was not enabled after it was linked, or it was and no longer
-        // is, for example because its bank was linked again since, or
-        // Coinbase can no longer use it and it cannot be repaired.
-        NOT_ENABLED  = 2;
+        // It was not enabled after it was linked, or it was, and its bank
+        // was linked again since, on a new connection to the bank, which the
+        // account has to be enabled on again.
+        NOT_ENABLED     = 2;
 
         // Coinbase refused the account itself, or Plaid will not let
         // Coinbase reach it, for good, so the user's payouts go to another
         // account. They may try to have it enabled again, for example after
         // they corrected their name with SubmitKyc (see
         // flipcash.kyc.coinbase.v1), though it may be refused again.
-        REFUSED      = 3;
+        REFUSED         = 3;
 
         // Coinbase can no longer use the account's connection to the bank,
         // which may be repaired, and payouts cannot be made to it until it
@@ -140,14 +140,29 @@ message PayoutAccount {
         // can pick another account meanwhile.
         //
         // Once Coinbase can use the account again it is ENABLED by itself,
-        // with no call to EnableBankAccount, or NOT_ENABLED should it have to
-        // be enabled again. The server checks with Coinbase when the link is
-        // updated (see CompleteBankUpdate), and from time to time: if Coinbase
-        // still cannot use the account while its link has no problem, the
-        // account becomes NOT_ENABLED, so the user can enable it again. If an
-        // update cannot repair the link, the user links the bank again (see
-        // StartBankLink) or removes it.
-        NEEDS_REPAIR = 4;
+        // with no call to EnableBankAccount. The server checks with Coinbase
+        // when the link is updated (see CompleteBankUpdate), and from time to
+        // time: if Coinbase will never use the account again through this
+        // connection, as when it still cannot while the link has no problem,
+        // the account becomes RELINK_REQUIRED. If an update cannot repair the
+        // link, the user links the bank again (see StartBankLink), and the
+        // account is then NOT_ENABLED, or removes it.
+        NEEDS_REPAIR    = 4;
+
+        // Coinbase can no longer use the account through the connection to
+        // its bank it was enabled on, and never will, so its bank has to be
+        // linked again, on a new connection, before payouts can be made to
+        // it. The app offers to link the bank again (see StartBankLink),
+        // which carries the account over to the new connection, keeping its
+        // id. It is then NOT_ENABLED, and the app enables it as after any
+        // link. Until then, enabling it is answered RELINK_REQUIRED (see
+        // EnableBankAccountResponse). The user can pick another account
+        // meanwhile, or remove the bank.
+        //
+        // Linking the bank again moves all of its accounts to the new
+        // connection, so its other accounts that were ENABLED are NOT_ENABLED
+        // then too, and are enabled again in the same way.
+        RELINK_REQUIRED = 5;
     }
 }
 

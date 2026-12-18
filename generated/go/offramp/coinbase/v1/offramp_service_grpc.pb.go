@@ -60,18 +60,20 @@ const (
 //     PayoutAccount.NOT_ENABLED).
 //
 // Linking a bank again to repair it, when an update cannot (see
-// StartBankUpdate), is not adding a bank, even when the user removes the bank
-// first to make room for it, and the app skips step 2. If the user has not
+// StartBankUpdate) or an account is RELINK_REQUIRED (see PayoutAccount), is not
+// adding a bank, even when the user removes the bank first to make room for
+// it, and the app skips step 2. If the user has not
 // agreed to the text in use now, EnableBankAccount answers
 // AUTHORIZATION_REQUIRED, and the app asks them then.
 //
 // To make a payout:
 //
 //  1. The app calls GetPayoutOptions for the user's deposit address and
-//     limits. The user picks an enabled bank account and an amount, in whole
-//     cents, and confirms, with the fee OCP takes for the swap shown. The
-//     swap's fee must be exactly that fee, which the app has in
-//     UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
+//     limits. Without a deposit address no payout can be made yet (see
+//     PayoutOptions.deposit_address). The user picks an enabled bank account
+//     and an amount, in whole cents, and confirms, with the fee OCP takes for
+//     the swap shown. The swap's fee must be exactly that fee, which the app
+//     has in UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
 //  2. The app makes the swap with OCP, with a new swap ID: from USDF to USDC,
 //     with the deposit address as the destination owner. No money moves yet,
 //     and OCP cancels the swap if it is not funded in time, 30 seconds by
@@ -111,8 +113,9 @@ const (
 type OfframpClient interface {
 	// GetPayoutOptions gets what the caller needs to start a payout, and which
 	// of their linked bank accounts payouts can be made to. It changes
-	// nothing and tells Coinbase nothing. It does not say whether the caller
-	// is verified: GetKycState does.
+	// nothing and tells Coinbase nothing, though while the caller's deposit
+	// address is not ready it asks Coinbase whether it is. It does not say
+	// whether the caller is verified: GetKycState does.
 	GetPayoutOptions(ctx context.Context, in *GetPayoutOptionsRequest, opts ...grpc.CallOption) (*GetPayoutOptionsResponse, error)
 	// AuthorizeAch records that the caller agreed to the ACH authorization,
 	// now. The latest agreement is the one that counts, for every bank
@@ -121,7 +124,9 @@ type OfframpClient interface {
 	// EnableBankAccount registers one of the caller's linked bank accounts
 	// with Coinbase, so payouts can be made to it. The first one also opens the
 	// caller's account at Coinbase, only once even when the app enables
-	// several accounts at the same time, as it does after a bank is linked.
+	// several accounts at the same time, as it does after a bank is linked,
+	// and has Coinbase make the caller's deposit address, which may be ready
+	// only later (see PayoutOptions.deposit_address).
 	//
 	// Enabling an account already enabled changes nothing and returns the
 	// caller's options, so a retry is safe. After a gRPC error the account
@@ -261,18 +266,20 @@ func (c *offrampClient) ListPayouts(ctx context.Context, in *ListPayoutsRequest,
 //     PayoutAccount.NOT_ENABLED).
 //
 // Linking a bank again to repair it, when an update cannot (see
-// StartBankUpdate), is not adding a bank, even when the user removes the bank
-// first to make room for it, and the app skips step 2. If the user has not
+// StartBankUpdate) or an account is RELINK_REQUIRED (see PayoutAccount), is not
+// adding a bank, even when the user removes the bank first to make room for
+// it, and the app skips step 2. If the user has not
 // agreed to the text in use now, EnableBankAccount answers
 // AUTHORIZATION_REQUIRED, and the app asks them then.
 //
 // To make a payout:
 //
 //  1. The app calls GetPayoutOptions for the user's deposit address and
-//     limits. The user picks an enabled bank account and an amount, in whole
-//     cents, and confirms, with the fee OCP takes for the swap shown. The
-//     swap's fee must be exactly that fee, which the app has in
-//     UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
+//     limits. Without a deposit address no payout can be made yet (see
+//     PayoutOptions.deposit_address). The user picks an enabled bank account
+//     and an amount, in whole cents, and confirms, with the fee OCP takes for
+//     the swap shown. The swap's fee must be exactly that fee, which the app
+//     has in UserFlags.withdrawal_fee_amount (see flipcash.account.v1).
 //  2. The app makes the swap with OCP, with a new swap ID: from USDF to USDC,
 //     with the deposit address as the destination owner. No money moves yet,
 //     and OCP cancels the swap if it is not funded in time, 30 seconds by
@@ -312,8 +319,9 @@ func (c *offrampClient) ListPayouts(ctx context.Context, in *ListPayoutsRequest,
 type OfframpServer interface {
 	// GetPayoutOptions gets what the caller needs to start a payout, and which
 	// of their linked bank accounts payouts can be made to. It changes
-	// nothing and tells Coinbase nothing. It does not say whether the caller
-	// is verified: GetKycState does.
+	// nothing and tells Coinbase nothing, though while the caller's deposit
+	// address is not ready it asks Coinbase whether it is. It does not say
+	// whether the caller is verified: GetKycState does.
 	GetPayoutOptions(context.Context, *GetPayoutOptionsRequest) (*GetPayoutOptionsResponse, error)
 	// AuthorizeAch records that the caller agreed to the ACH authorization,
 	// now. The latest agreement is the one that counts, for every bank
@@ -322,7 +330,9 @@ type OfframpServer interface {
 	// EnableBankAccount registers one of the caller's linked bank accounts
 	// with Coinbase, so payouts can be made to it. The first one also opens the
 	// caller's account at Coinbase, only once even when the app enables
-	// several accounts at the same time, as it does after a bank is linked.
+	// several accounts at the same time, as it does after a bank is linked,
+	// and has Coinbase make the caller's deposit address, which may be ready
+	// only later (see PayoutOptions.deposit_address).
 	//
 	// Enabling an account already enabled changes nothing and returns the
 	// caller's options, so a retry is safe. After a gRPC error the account

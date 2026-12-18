@@ -124,11 +124,14 @@ export class PayoutOptions extends Message<PayoutOptions> {
 
   /**
    * The user's own Solana address at Coinbase, which a payout's money is
-   * sent to as USDC. It is an owner address, not a token account. Unset
-   * until the user first tries to enable a bank account, and may be set
-   * from then on even if that account was not enabled. Once set it stays
-   * set, even when the user later removes their banks, so it is always set
-   * while any of bank_accounts is ENABLED.
+   * sent to as USDC. It is an owner address, not a token account.
+   *
+   * Coinbase makes it when the user first tries to enable a bank account,
+   * and it is unset until Coinbase has it ready, which is often at once
+   * but may be only after an account is ENABLED. While it is unset no
+   * payout can be made, even to an ENABLED account: the app tells the user
+   * that payouts are almost ready, and gets the options again later. Once
+   * set it stays set, even when the user later removes their banks.
    *
    * It rarely changes. The client gets it afresh before each payout, as in
    * the steps of the Offramp service, and a swap made to an address that is
@@ -282,7 +285,8 @@ export enum PayoutAccount_Status {
   UNKNOWN = 0,
 
   /**
-   * Payouts can be made to it.
+   * Payouts can be made to it, once the user's deposit address is
+   * ready (see PayoutOptions.deposit_address).
    *
    * @generated from enum value: ENABLED = 1;
    */
@@ -293,9 +297,9 @@ export enum PayoutAccount_Status {
    * lists it like any other, and calls EnableBankAccount when the user
    * picks it.
    *
-   * It was not enabled after it was linked, or it was and no longer
-   * is, for example because its bank was linked again since, or
-   * Coinbase can no longer use it and it cannot be repaired.
+   * It was not enabled after it was linked, or it was, and its bank
+   * was linked again since, on a new connection to the bank, which the
+   * account has to be enabled on again.
    *
    * @generated from enum value: NOT_ENABLED = 2;
    */
@@ -327,17 +331,36 @@ export enum PayoutAccount_Status {
    * can pick another account meanwhile.
    *
    * Once Coinbase can use the account again it is ENABLED by itself,
-   * with no call to EnableBankAccount, or NOT_ENABLED should it have to
-   * be enabled again. The server checks with Coinbase when the link is
-   * updated (see CompleteBankUpdate), and from time to time: if Coinbase
-   * still cannot use the account while its link has no problem, the
-   * account becomes NOT_ENABLED, so the user can enable it again. If an
-   * update cannot repair the link, the user links the bank again (see
-   * StartBankLink) or removes it.
+   * with no call to EnableBankAccount. The server checks with Coinbase
+   * when the link is updated (see CompleteBankUpdate), and from time to
+   * time: if Coinbase will never use the account again through this
+   * connection, as when it still cannot while the link has no problem,
+   * the account becomes RELINK_REQUIRED. If an update cannot repair the
+   * link, the user links the bank again (see StartBankLink), and the
+   * account is then NOT_ENABLED, or removes it.
    *
    * @generated from enum value: NEEDS_REPAIR = 4;
    */
   NEEDS_REPAIR = 4,
+
+  /**
+   * Coinbase can no longer use the account through the connection to
+   * its bank it was enabled on, and never will, so its bank has to be
+   * linked again, on a new connection, before payouts can be made to
+   * it. The app offers to link the bank again (see StartBankLink),
+   * which carries the account over to the new connection, keeping its
+   * id. It is then NOT_ENABLED, and the app enables it as after any
+   * link. Until then, enabling it is answered RELINK_REQUIRED (see
+   * EnableBankAccountResponse). The user can pick another account
+   * meanwhile, or remove the bank.
+   *
+   * Linking the bank again moves all of its accounts to the new
+   * connection, so its other accounts that were ENABLED are NOT_ENABLED
+   * then too, and are enabled again in the same way.
+   *
+   * @generated from enum value: RELINK_REQUIRED = 5;
+   */
+  RELINK_REQUIRED = 5,
 }
 // Retrieve enum metadata with: proto3.getEnumType(PayoutAccount_Status)
 proto3.util.setEnumType(PayoutAccount_Status, "flipcash.offramp.coinbase.v1.PayoutAccount.Status", [
@@ -346,6 +369,7 @@ proto3.util.setEnumType(PayoutAccount_Status, "flipcash.offramp.coinbase.v1.Payo
   { no: 2, name: "NOT_ENABLED" },
   { no: 3, name: "REFUSED" },
   { no: 4, name: "NEEDS_REPAIR" },
+  { no: 5, name: "RELINK_REQUIRED" },
 ]);
 
 /**

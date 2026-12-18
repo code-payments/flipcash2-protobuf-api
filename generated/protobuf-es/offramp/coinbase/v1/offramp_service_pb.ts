@@ -277,12 +277,13 @@ export class EnableBankAccountRequest extends Message<EnableBankAccountRequest> 
 export class EnableBankAccountResponse extends Message<EnableBankAccountResponse> {
   /**
    * The server checks, in this order, for DENIED, KYC_REQUIRED and
-   * NOT_FOUND; then answers OK for an account that is ENABLED, and
-   * BANK_LINK_NEEDS_ACTION for one that is NEEDS_REPAIR, without asking
-   * Plaid or Coinbase about the account; then checks for
-   * AUTHORIZATION_REQUIRED. Only then does it ask Plaid and Coinbase about
-   * the account, and answer OK, NOT_FOUND, BANK_LINK_NEEDS_ACTION or
-   * ACCOUNT_REFUSED from what they say.
+   * NOT_FOUND; then answers OK for an account that is ENABLED,
+   * BANK_LINK_NEEDS_ACTION for one that is NEEDS_REPAIR, and
+   * RELINK_REQUIRED for one that is RELINK_REQUIRED, without asking Plaid or
+   * Coinbase about the account; then checks for AUTHORIZATION_REQUIRED. Only
+   * then does it ask Plaid and Coinbase about the account, and answer OK,
+   * NOT_FOUND, BANK_LINK_NEEDS_ACTION, ACCOUNT_REFUSED or RELINK_REQUIRED
+   * from what they say.
    *
    * @generated from field: flipcash.offramp.coinbase.v1.EnableBankAccountResponse.Result result = 1;
    */
@@ -378,7 +379,7 @@ export enum EnableBankAccountResponse_Result {
    * next_action of the account's bank link says.
    *
    * An account that is NEEDS_REPAIR is answered at once. It becomes
-   * ENABLED or NOT_ENABLED by itself, with no call to
+   * ENABLED or RELINK_REQUIRED by itself, with no call to
    * EnableBankAccount, and while the link's next action is NONE the
    * app waits (see PayoutAccount).
    *
@@ -402,6 +403,16 @@ export enum EnableBankAccountResponse_Result {
    * @generated from enum value: ACCOUNT_REFUSED = 6;
    */
   ACCOUNT_REFUSED = 6,
+
+  /**
+   * The account's bank has to be linked again before payouts can be
+   * made to it: Coinbase can no longer use the connection to the bank
+   * the account is on, and never will. The account is RELINK_REQUIRED
+   * (see PayoutAccount), and the app offers to link the bank again.
+   *
+   * @generated from enum value: RELINK_REQUIRED = 7;
+   */
+  RELINK_REQUIRED = 7,
 }
 // Retrieve enum metadata with: proto3.getEnumType(EnableBankAccountResponse_Result)
 proto3.util.setEnumType(EnableBankAccountResponse_Result, "flipcash.offramp.coinbase.v1.EnableBankAccountResponse.Result", [
@@ -412,6 +423,7 @@ proto3.util.setEnumType(EnableBankAccountResponse_Result, "flipcash.offramp.coin
   { no: 4, name: "AUTHORIZATION_REQUIRED" },
   { no: 5, name: "BANK_LINK_NEEDS_ACTION" },
   { no: 6, name: "ACCOUNT_REFUSED" },
+  { no: 7, name: "RELINK_REQUIRED" },
 ]);
 
 /**
