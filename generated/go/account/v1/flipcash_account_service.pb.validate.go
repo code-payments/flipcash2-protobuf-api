@@ -1433,6 +1433,19 @@ func (m *UserFlags) validate(all bool) error {
 
 	// no validation rules for NewCurrencyV2FeeAmount
 
+	if len(m.GetSupportedOffRampProviders()) > 256 {
+		err := UserFlagsValidationError{
+			field:  "SupportedOffRampProviders",
+			reason: "value must contain no more than 256 item(s)",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for PreferredOffRampProvider
+
 	if len(errors) > 0 {
 		return UserFlagsMultiError(errors)
 	}

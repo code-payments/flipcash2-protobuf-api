@@ -960,6 +960,115 @@ var _ interface {
 	ErrorName() string
 } = IntentIdValidationError{}
 
+// Validate checks the field values on SwapId with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *SwapId) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on SwapId with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in SwapIdMultiError, or nil if none found.
+func (m *SwapId) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *SwapId) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(m.GetValue()) != 32 {
+		err := SwapIdValidationError{
+			field:  "Value",
+			reason: "value length must be 32 bytes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return SwapIdMultiError(errors)
+	}
+
+	return nil
+}
+
+// SwapIdMultiError is an error wrapping multiple validation errors returned by
+// SwapId.ValidateAll() if the designated constraints aren't met.
+type SwapIdMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m SwapIdMultiError) Error() string {
+	var msgs []string
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m SwapIdMultiError) AllErrors() []error { return m }
+
+// SwapIdValidationError is the validation error returned by SwapId.Validate if
+// the designated constraints aren't met.
+type SwapIdValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e SwapIdValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e SwapIdValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e SwapIdValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e SwapIdValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e SwapIdValidationError) ErrorName() string { return "SwapIdValidationError" }
+
+// Error satisfies the builtin error interface
+func (e SwapIdValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sSwapId.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = SwapIdValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = SwapIdValidationError{}
+
 // Validate checks the field values on AppInstallId with the rules defined in
 // the proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.

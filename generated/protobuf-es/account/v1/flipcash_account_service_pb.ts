@@ -612,6 +612,23 @@ export class UserFlags extends Message<UserFlags> {
    */
   newCurrencyV2FeeAmount = protoInt64.zero;
 
+  /**
+   * The set of off ramp providers the user can be offered. Empty when the
+   * client should not offer an off ramp.
+   *
+   * @generated from field: repeated flipcash.account.v1.UserFlags.OffRampProvider supported_off_ramp_providers = 21;
+   */
+  supportedOffRampProviders: UserFlags_OffRampProvider[] = [];
+
+  /**
+   * The preferred off ramp provider for this user, one of
+   * supported_off_ramp_providers. If the value is UNKNOWN, client should show
+   * the list of all supported providers.
+   *
+   * @generated from field: flipcash.account.v1.UserFlags.OffRampProvider preferred_off_ramp_provider = 22;
+   */
+  preferredOffRampProvider = UserFlags_OffRampProvider.UNKNOWN_OFF_RAMP_PROVIDER;
+
   constructor(data?: PartialMessage<UserFlags>) {
     super();
     proto3.util.initPartial(data, this);
@@ -640,6 +657,8 @@ export class UserFlags extends Message<UserFlags> {
     { no: 18, name: "message_delete_window", kind: "message", T: Duration },
     { no: 19, name: "new_currency_v2_purchase_amount", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 20, name: "new_currency_v2_fee_amount", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 21, name: "supported_off_ramp_providers", kind: "enum", T: proto3.getEnumType(UserFlags_OffRampProvider), repeated: true },
+    { no: 22, name: "preferred_off_ramp_provider", kind: "enum", T: proto3.getEnumType(UserFlags_OffRampProvider) },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UserFlags {
@@ -745,6 +764,29 @@ proto3.util.setEnumType(UserFlags_UsdcLiquidityPool, "flipcash.account.v1.UserFl
   { no: 0, name: "UNKNOWN_USDC_LIQUIDITY_POOL" },
   { no: 1, name: "FLIPCASH" },
   { no: 2, name: "COINBASE_STABLE_SWAPPER" },
+]);
+
+/**
+ * @generated from enum flipcash.account.v1.UserFlags.OffRampProvider
+ */
+export enum UserFlags_OffRampProvider {
+  /**
+   * @generated from enum value: UNKNOWN_OFF_RAMP_PROVIDER = 0;
+   */
+  UNKNOWN_OFF_RAMP_PROVIDER = 0,
+
+  /**
+   * Payouts to the user's bank account through Coinbase (see
+   * flipcash.offramp.coinbase.v1)
+   *
+   * @generated from enum value: COINBASE = 1;
+   */
+  COINBASE = 1,
+}
+// Retrieve enum metadata with: proto3.getEnumType(UserFlags_OffRampProvider)
+proto3.util.setEnumType(UserFlags_OffRampProvider, "flipcash.account.v1.UserFlags.OffRampProvider", [
+  { no: 0, name: "UNKNOWN_OFF_RAMP_PROVIDER" },
+  { no: 1, name: "COINBASE" },
 ]);
 
 /**

@@ -9,6 +9,7 @@ The APIs and models for communication between Flipcash clients and server.
 
 - [Account](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/account/v1/account_service.proto)
 - [Activity Feed](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/activity/v1/activity_feed_service.proto)
+- [Bank (Plaid)](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/bank/plaid/v1/bank_service.proto)
 - [Blob Storage](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/blob/v1/blob_storage_service.proto)
 - [Blocklist](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/blob/v1/blocklist_service.proto)
 - [Chat](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/chat/v1/chat_service.proto)
@@ -20,6 +21,7 @@ The APIs and models for communication between Flipcash clients and server.
 - [KYC (Coinbase)](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/kyc/coinbase/v1/kyc_service.proto)
 - [Messaging](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/messaging/v1/messaging_service.proto)
 - [Moderation](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/moderation/v1/moderation_service.proto)
+- [Offramp (Coinbase)](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/offramp/coinbase/v1/offramp_service.proto)
 - [Payment Request](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/paymentrequest/v1/paymentrequest_service.proto)
 - [Phone Verification](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/phone/v1/phone_verification_service.proto)
 - [Poll](https://github.com/code-payments/flipcash2-protobuf-api/blob/main/proto/poll/v1/poll_service.proto)
